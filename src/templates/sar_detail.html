@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ report.reference }} · Fictional SAR-style report{% endblock %}
+{% block heading %}{{ report.reference }}{% endblock %}
+{% block content %}
+<a class="back-link" href="/sar">← Back to SAR-style reports</a>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="case-hero">
+  <div class="case-title">
+    <span class="avatar avatar-large">{{ report.full_name.split()[0][0] }}{{ report.full_name.split()[-1][0] }}</span>
+    <div>
+      <p class="eyebrow">Fictional SAR-style report · educational lab only</p>
+      <h2>{{ report.full_name }}</h2>
+      <p class="muted">Alert #{{ report.alert_id }} · {{ report.rule_name }} · created by {{ report.created_by }}{% if report.approved_by %} · approved by {{ report.approved_by }}{% endif %}</p>
+    </div>
+  </div>
+  <div class="case-badges">
+    <span class="badge {{ report.severity }}">{{ report.severity }} · {{ report.score }}</span>
+    <span class="badge {{ 'low' if report.status == 'approved' else 'medium' }}">{{ report.status.replace('_', ' ') }}</span>
+  </div>
+</section>
+
+<div class="workflow-links">
+  <a class="button-link dark-button" href="/sar/{{ report.id }}/export">Download case pack (.md)</a>
+  <a class="button-link secondary-button" href="/alerts/{{ report.alert_id }}">Open alert</a>
+  <a class="button-link secondary-button" href="/customers/{{ report.customer_id }}">Customer 360</a>
+  {% if can('sar:approve') and report.status == 'draft' %}
+  <form method="post" action="/sar/{{ report.id }}/approve">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Approve report (four-eyes)</button>
+  </form>
+  {% endif %}
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Narrative</p>
+      <h2>Report sections</h2>
+      <p class="muted">Auto-generated from the fictional case. Edit the narrative like a real analyst would, then get a different senior person to approve.</p>
+    </div>
+  </div>
+
+  {% if can('sar:write') and report.status == 'draft' %}
+  <form method="post" action="/sar/{{ report.id }}/update">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for field, label in fields %}
+      <label for="{{ field }}">{{ label }}</label>
+      <textarea id="{{ field }}" name="{{ field }}" rows="6" required>{{ report[field] }}</textarea>
+    {% endfor %}
+    <button type="submit">Save draft</button>
+  </form>
+  {% else %}
+    {% for field, label in fields %}
+      <h3>{{ label }}</h3>
+      <div class="evidence-box"><p class="pre-wrap">{{ report[field] }}</p></div>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

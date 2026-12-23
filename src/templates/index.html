@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · Financial Crime Alert Triage Lab{% endblock %}
+{% block heading %}Operations dashboard{% endblock %}
+
+{% block content %}
+<section class="hero-panel">
+  <div>
+    <p class="eyebrow light">Analyst workspace</p>
+    <h2>Good {{ 'morning' if false else 'day' }}, {{ current_analyst.name.split()[0] }}.</h2>
+    <p>Review the highest-risk open alerts, check customer context, document your reasoning, and keep every decision auditable.</p>
+    <div class="hero-actions">
+      <a class="button-link light-button" href="/alerts">Open alert queue</a>
+      <a class="button-link ghost-button" href="/reports">View reports</a>
+    </div>
+  </div>
+  <div class="hero-stat">
+    <span>{{ stats.new + stats.in_review }}</span>
+    <small>alerts awaiting a decision</small>
+  </div>
+</section>
+
+<section class="kpi-grid" aria-label="Alert summary">
+  <article class="kpi-card accent-blue"><span class="kpi-icon">▦</span><div><strong>{{ stats.total }}</strong><small>Total alerts</small></div></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><div><strong>{{ stats.high }}</strong><small>High severity</small></div></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">●</span><div><strong>{{ stats.new }}</strong><small>New</small></div></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">◐</span><div><strong>{{ stats.in_review }}</strong><small>In review</small></div></article>
+  <article class="kpi-card accent-rose"><span class="kpi-icon">↑</span><div><strong>{{ stats.escalated }}</strong><small>Escalated</small></div></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><div><strong>{{ stats.closed }}</strong><small>Closed</small></div></article>
+</section>
+
+<section class="sla-strip" aria-label="SLA risk summary">
+  <a href="/alerts?view=sla_risk"><strong>{{ sla_counts.overdue }}</strong><span>Overdue</span></a>
+  <a href="/alerts?view=sla_risk"><strong>{{ sla_counts.due_soon }}</strong><span>Due soon</span></a>
+  <a href="/alerts?view=unassigned"><strong>{{ stats.unassigned }}</strong><span>Unassigned open</span></a>
+  <a href="/alerts?view=my_queue"><strong>→</strong><span>My queue</span></a>
+</section>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Priority work</p>
+        <h2>Highest-risk open alerts</h2>
+        <p class="muted">Only new and in-review alerts appear here.</p>
+      </div>
+      <a class="text-link" href="/alerts">View full queue →</a>
+    </div>
+
+    {% if priority_alerts %}
+      <div class="priority-list">
+        {% for alert in priority_alerts %}
+        <a class="priority-item" href="/alerts/{{ alert.id }}">
+          <span class="avatar">{{ alert.full_name.split()[0][0] }}{{ alert.full_name.split()[-1][0] }}</span>
+          <span class="priority-main">
+            <strong>{{ alert.full_name }}</strong>
+            <small>#{{ alert.id }} · {{ alert.rule_name }}</small>
+          </span>
+          <span class="badge {{ alert.severity }}">{{ alert.severity }} · {{ alert.score }}</span>
+          <span class="badge sla-{{ alert.sla_state }}">{{ alert.sla_label }}</span>
+          <span class="badge status status-{{ alert.status }}">{{ alert.status.replace('_', ' ') }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><strong>Queue clear.</strong><p>There are no open alerts awaiting a decision.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Detection coverage</p>
+        <h2>Alerts by rule</h2>
+        <p class="muted">Open alerts shown beside each rule total.</p>
+      </div>
+    </div>
+    <div class="rule-list">
+      {% for rule in rule_counts %}
+      <div class="rule-row">
+        <div>
+          <strong>{{ rule.rule_name }}</strong>
+          <small>{{ rule.open_total }} open of {{ rule.total }}</small>
+        </div>
+        <span class="rule-bar"><span style="width: {{ (rule.total / stats.total * 100) if stats.total else 0 }}%"></span></span>
+        <strong>{{ rule.total }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Accountability</p>
+      <h2>Recent analyst activity</h2>
+      <p class="muted">Latest actions recorded in the audit trail.</p>
+    </div>
+    <a class="text-link" href="/reports">Open reports →</a>
+  </div>
+  {% if recent_activity %}
+    <div class="activity-list">
+      {% for row in recent_activity %}
+      <a class="activity-item" href="/alerts/{{ row.alert_id }}">
+        <span class="activity-icon">✓</span>
+        <span>
+          <strong>{{ row.action.replace('_', ' ').title() }}</strong>
+          <small>Alert #{{ row.alert_id }} · {{ row.full_name }} · by {{ row.analyst }}</small>
+        </span>
+        <time>{{ row.created_at }} UTC</time>
+      </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state"><strong>No analyst activity yet.</strong><p>Assign, note, close, or escalate an alert to create the first audit event.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

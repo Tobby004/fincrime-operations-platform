@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}My profile · FinCrime Operations Platform{% endblock %}
+{% block heading %}My profile{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div class="detail-grid">
+  <section class="panel profile-panel">
+    <span class="avatar avatar-xl">{{ current_analyst.initials }}</span>
+    <h2>{{ current_analyst.display_name }}</h2>
+    <p class="muted">@{{ current_analyst.username }} · {{ current_analyst.role_label }}</p>
+    <div class="evidence-box">
+      <strong>{{ current_analyst.role_label }}</strong>
+      <p>{{ current_analyst.role_description }}</p>
+      <p><strong>Last login:</strong> {{ current_analyst.last_login_at or 'This session' }}</p>
+    </div>
+    <h3 class="section-title">My permissions</h3>
+    <div class="permission-list">
+      {% for permission in current_analyst.permissions %}
+        <span class="badge status">{{ permission }}</span>
+      {% endfor %}
+    </div>
+    <p class="muted small-note">
+      Role and permissions are set by the lab. You cannot promote yourself —
+      that control is the point of separation of duties.
+    </p>
+  </section>
+
+  <div>
+    <section class="panel">
+      <div class="panel-heading compact">
+        <div>
+          <p class="eyebrow">Account</p>
+          <h2>Display name</h2>
+          <p class="muted">Fictional identity for screenshots, GitHub and hosting.</p>
+        </div>
+      </div>
+      <form method="post" action="/profile">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="name">Display name</label>
+        <input id="name" name="name" value="{{ current_analyst.display_name }}" required>
+        <button type="submit">Save display name</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading compact">
+        <div>
+          <p class="eyebrow">Security</p>
+          <h2>Change password</h2>
+          <p class="muted">Minimum 10 characters. Stored only as a hash.</p>
+        </div>
+      </div>
+      <form method="post" action="/profile">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="password">
+        <label for="current-password">Current password</label>
+        <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+        <label for="new-password">New password</label>
+        <input id="new-password" name="new_password" type="password" autocomplete="new-password" required>
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" required>
+        <button type="submit">Change password</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

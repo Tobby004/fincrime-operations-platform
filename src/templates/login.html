@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · FinCrime Operations Platform</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-intro">
+      <p class="eyebrow light">FinCrime Operations Platform</p>
+      <h1>Learn AML operations by doing the work.</h1>
+      <p>
+        KYC/KYB, screening, transaction monitoring, L1/L2 investigation,
+        RFI, senior QA and SAR-style reporting — built step by step with
+        fictional data only.
+      </p>
+      <div class="login-points">
+        <span>Educational lab only</span>
+        <span>Fictional customers</span>
+        <span>Role-based access</span>
+        <span>Full audit trail</span>
+      </div>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Sign in</h2>
+      <p class="muted">Use a fictional demo account. Each role sees and can do different things — that separation is part of the lesson.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" action="/login">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="login-button" type="submit">Sign in</button>
+      </form>
+
+      <div class="demo-accounts">
+        <h3>Fictional demo accounts — click to fill</h3>
+        {% for account in demo_accounts %}
+        <button
+          type="button"
+          class="demo-account"
+          data-username="{{ account.username }}"
+          data-password="{{ account.password }}"
+        >
+          <span>
+            <strong>{{ account.display_name }}</strong>
+            <small>@{{ account.username }}</small>
+          </span>
+          <span class="badge status">{{ account.role_label }}</span>
+        </button>
+        {% endfor %}
+        <p class="muted small-note">
+          These passwords are public teaching credentials for this local lab.
+          Never reuse them anywhere real.
+        </p>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.querySelectorAll('.demo-account').forEach(function (button) {
+      button.addEventListener('click', function () {
+        document.getElementById('username').value = button.dataset.username;
+        document.getElementById('password').value = button.dataset.password;
+        document.getElementById('password').focus();
+      });
+    });
+  </script>
+</body>
+</html>

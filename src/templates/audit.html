@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Audit trail · FinCrime Operations Platform{% endblock %}
+{% block heading %}Audit trail{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Governance</p>
+      <h2>Who did what, when, and why</h2>
+      <p class="muted">Visible only to Senior/QA, Operations Manager and Auditor roles. Educational fictional data only.</p>
+    </div>
+    {% if can('reports:export') %}
+      <a class="button-link dark-button" href="/reports/alerts.csv">Export alerts CSV</a>
+    {% endif %}
+  </div>
+
+  <h3 class="section-title">Lab users and roles</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>User</th><th>Username</th><th>Role</th><th>Active</th><th>Last login</th></tr></thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td><strong>{{ user.display_name }}</strong></td>
+          <td>@{{ user.username }}</td>
+          <td><span class="badge status">{{ user.role_label }}</span></td>
+          <td>{{ 'Yes' if user.is_active else 'No' }}</td>
+          <td>{{ user.last_login_at or 'Never' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div><p class="eyebrow">System events</p><h2>Login &amp; permission log</h2></div>
+    </div>
+    {% if system_rows %}
+    <div class="timeline">
+      {% for row in system_rows %}
+      <article class="timeline-item">
+        <span class="timeline-dot audit"></span>
+        <div>
+          <p class="timeline-meta"><strong>{{ row.action.replace('_', ' ') }}</strong> · {{ row.created_at }} UTC</p>
+          <p><strong>{{ row.username }}:</strong> {{ row.details }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty-state"><strong>No system events yet.</strong><p>Logins and denied actions will appear here.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div><p class="eyebrow">Case events</p><h2>Analyst decision log</h2></div>
+    </div>
+    {% if case_rows %}
+    <div class="timeline">
+      {% for row in case_rows %}
+      <article class="timeline-item">
+        <span class="timeline-dot"></span>
+        <div>
+          <p class="timeline-meta">
+            <strong>{{ row.action.replace('_', ' ') }}</strong> ·
+            <a href="/alerts/{{ row.alert_id }}">Alert #{{ row.alert_id }}</a> ·
+            {{ row.created_at }} UTC
+          </p>
+          <p><strong>{{ row.analyst }}</strong> · {{ row.full_name }}: {{ row.details }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty-state"><strong>No case actions yet.</strong><p>Assignments, notes and decisions will appear here.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

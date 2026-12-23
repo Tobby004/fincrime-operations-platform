@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Reports · Financial Crime Alert Triage Lab{% endblock %}
+{% block heading %}Reports{% endblock %}
+
+{% block content %}
+<section class="hero-panel compact-hero">
+  <div>
+    <p class="eyebrow light">Management information</p>
+    <h2>Alert outcomes at a glance.</h2>
+    <p>Summaries are calculated live from the fictional database. Export the full alert register as CSV for analysis.</p>
+  </div>
+  {% if can('reports:export') %}
+      <a class="button-link light-button" href="/reports/alerts.csv">Download CSV report</a>
+    {% else %}
+      <span class="badge status">CSV export: senior/manager/auditor only</span>
+    {% endif %}
+</section>
+
+<section class="kpi-grid report-kpis" aria-label="Report totals">
+  <article class="kpi-card accent-blue"><span class="kpi-icon">▦</span><div><strong>{{ totals.alerts }}</strong><small>Alerts</small></div></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">◉</span><div><strong>{{ totals.customers }}</strong><small>Customers</small></div></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">⇄</span><div><strong>{{ totals.transactions }}</strong><small>Transactions</small></div></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><div><strong>{{ totals.audit_events }}</strong><small>Audit events</small></div></article>
+</section>
+
+<div class="dashboard-grid">
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Workflow</p><h2>Alerts by status</h2></div></div>
+    <div class="report-list">
+      {% for row in by_status %}
+      <a class="report-row" href="/alerts?status={{ row.status }}">
+        <span class="badge status status-{{ row.status }}">{{ row.status.replace('_', ' ') }}</span>
+        <span class="rule-bar"><span style="width: {{ row.total / totals.alerts * 100 if totals.alerts else 0 }}%"></span></span>
+        <strong>{{ row.total }}</strong>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Risk</p><h2>Alerts by severity</h2></div></div>
+    <div class="report-list">
+      {% for row in by_severity %}
+      <a class="report-row" href="/alerts?severity={{ row.severity }}">
+        <span class="badge {{ row.severity }}">{{ row.severity }}</span>
+        <span class="rule-bar"><span style="width: {{ row.total / totals.alerts * 100 if totals.alerts else 0 }}%"></span></span>
+        <strong>{{ row.total }}</strong>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading compact"><div><p class="eyebrow">Detection rules</p><h2>Rule performance</h2></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Rule</th><th>Total alerts</th><th>Escalated</th><th>Closed</th><th>Still open</th></tr></thead>
+      <tbody>
+        {% for row in by_rule %}
+        <tr>
+          <td><strong>{{ row.rule_name }}</strong></td>
+          <td>{{ row.total }}</td>
+          <td>{{ row.escalated }}</td>
+          <td>{{ row.closed }}</td>
+          <td>{{ row.total - row.escalated - row.closed }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

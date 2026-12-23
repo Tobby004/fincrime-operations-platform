@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Senior QA queue · FinCrime Operations Platform{% endblock %}
+{% block heading %}Senior QA queue{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-amber"><span class="kpi-icon">QA</span><span><strong>{{ stats.pending }}</strong><small>Waiting for QA</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><span><strong>{{ stats.proposed_close }}</strong><small>Proposed closures</small></span></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ stats.proposed_sar }}</strong><small>Proposed SAR escalations</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">4</span><span><strong>Four-eyes</strong><small>Proposer cannot approve own case</small></span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Senior QA · fictional cases</p>
+      <h2>Approve or return for rework</h2>
+      <p class="muted">High-severity closures and SAR escalations are not final until a different senior person approves them.</p>
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="rfi-list">
+    {% for row in rows %}
+    <article class="rfi-card">
+      <div class="rfi-main">
+        <p class="eyebrow">Alert #{{ row.id }} · {{ row.rule_name }} · proposed by {{ row.decided_by }}</p>
+        <h3><a href="/alerts/{{ row.id }}">{{ row.full_name }}</a></h3>
+        <p>{{ row.reason }}</p>
+        <div class="evidence-box">
+          <strong>Proposed: {{ row.disposition.replace('_', ' ') }}</strong>
+          <p>{{ row.decision_rationale }}</p>
+        </div>
+      </div>
+      <div class="rfi-side">
+        <span class="badge {{ row.severity }}">{{ row.severity }} · {{ row.score }}</span>
+        <span class="badge status">QA pending</span>
+        <form method="post" action="/qa/{{ row.id }}/decide">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="qa-note-{{ row.id }}">QA note (required)</label>
+          <textarea id="qa-note-{{ row.id }}" name="qa_note" required
+            placeholder="What did you check? Why approve or return?"></textarea>
+          <div class="button-row">
+            <button type="submit" name="decision" value="approve">Approve</button>
+            <button class="secondary" type="submit" name="decision" value="return">Return for rework</button>
+          </div>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No cases waiting for QA.</strong>
+      <p>When an analyst proposes a high-severity closure or SAR escalation, it will appear here.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

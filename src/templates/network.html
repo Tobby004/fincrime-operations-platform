@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Network graph · FinCrime Operations Platform{% endblock %}
+{% block heading %}Network graph{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Counterparty network · fictional data</p>
+      <h2>Who is connected to {{ network.customer.full_name }}?</h2>
+      <p class="muted">
+        Centre: customer. Inner ring: top counterparties, sized by value.
+        Outer ring: other customers sharing risk-relevant counterparties.
+        Red = high-risk country or screening hit. Click a node to explore.
+      </p>
+    </div>
+    <a class="button-link dark-button" href="/customers/{{ network.customer.id }}">Open Customer 360</a>
+  </div>
+
+  <form class="filter-form network-filter" method="get" action="/network">
+    <div>
+      <label for="customer_id">Customer</label>
+      <select id="customer_id" name="customer_id">
+        {% for customer in customers %}
+          <option value="{{ customer.id }}" {{ 'selected' if customer.id == network.customer.id else '' }}>
+            #{{ customer.id }} {{ customer.full_name }} ({{ customer.open_alerts }} open alerts)
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-actions"><button type="submit">Show network</button></div>
+  </form>
+
+  <div class="network-wrap">
+    <svg class="network-svg" viewBox="0 0 {{ network.width }} {{ network.height }}" role="img"
+         aria-label="Network graph for {{ network.customer.full_name }}">
+      {% for edge in network.edges %}
+        <line x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}" y2="{{ edge.y2 }}"
+              class="network-edge {{ 'risk' if edge.risk else '' }} {{ 'dashed' if edge.dashed else '' }}"
+              stroke-width="{{ edge.width }}"/>
+        {% if edge.label %}
+          <text x="{{ edge.label_x }}" y="{{ edge.label_y }}" class="network-edge-label">{{ edge.label }}</text>
+        {% endif %}
+      {% endfor %}
+      {% for node in network.nodes %}
+        <a href="{{ node.href }}">
+          <circle cx="{{ node.x }}" cy="{{ node.y }}" r="{{ node.r }}"
+                  class="network-node {{ node.kind }} {{ 'risk' if node.risk else '' }} {{ 'everyday' if node.everyday else '' }}"/>
+          <text x="{{ node.x }}" y="{{ node.y - 2 }}" class="network-label {{ node.kind }}">{{ node.label }}</text>
+          <text x="{{ node.x }}" y="{{ node.y + 14 }}" class="network-sublabel {{ node.kind }}">{{ node.sublabel }}</text>
+        </a>
+      {% endfor %}
+    </svg>
+  </div>
+
+  <div class="detail-grid">
+    <div class="evidence-box">
+      <strong>Investigator insights</strong>
+      {% for insight in network.insights %}<p>{{ insight }}</p>{% endfor %}
+    </div>
+    <div>
+      <h3>Shared-customer connections</h3>
+      {% if network.shared %}
+      <div class="priority-list">
+        {% for other in network.shared %}
+        <a class="priority-item" href="/network?customer_id={{ other.id }}">
+          <span class="avatar">{{ other.full_name.split()[0][0] }}{{ other.full_name.split()[-1][0] }}</span>
+          <span class="priority-main">
+            <strong>{{ other.full_name }}</strong>
+            <small>{{ other.shared_parties }} shared counterparty(ies) · {{ other.txn_count }} transactions · {{ other.total | money }}</small>
+          </span>
+          <span class="badge {{ 'high' if other.open_alerts >= 4 else 'medium' if other.open_alerts else 'low' }}">
+            {{ other.open_alerts }} open alerts
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+        <div class="empty-state"><strong>No shared risk connections.</strong></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div><p class="eyebrow">Edges</p><h2>Counterparty detail</h2></div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Counterparty</th><th>Country</th><th>Transactions</th><th>In</th><th>Out</th><th>Total</th><th>Flags</th></tr></thead>
+      <tbody>
+      {% for party in network.parties %}
+        <tr>
+          <td><a href="/search?q={{ party.counterparty_name | urlencode }}">{{ party.counterparty_name }}</a></td>
+          <td>{{ party.counterparty_country }}</td>
+          <td>{{ party.txn_count }}</td>
+          <td>{{ party.credit | money }}</td>
+          <td>{{ party.debit | money }}</td>
+          <td class="amount">{{ party.total | money }}</td>
+          <td>
+            {% if party.high_risk_country %}<span class="badge high">high-risk country</span>{% endif %}
+            {% if party.screening %}<span class="badge high">screening {{ party.screening.status.replace('_', ' ') }}</span>{% endif %}
+            {% if party.everyday %}<span class="badge low">everyday</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

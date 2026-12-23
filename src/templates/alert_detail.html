@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}Alert {{ alert.id }} · {{ alert.full_name }}{% endblock %}
+{% block heading %}Alert #{{ alert.id }} investigation{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/alerts">← Back to alert queue</a>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="case-hero">
+  <div class="case-title">
+    <span class="avatar avatar-large">
+      {{ alert.full_name.split()[0][0] }}{{ alert.full_name.split()[-1][0] }}
+    </span>
+    <div>
+      <p class="eyebrow">{{ alert.rule_name }}</p>
+      <h2>{{ alert.full_name }}</h2>
+      <p class="muted">{{ alert.occupation }} · {{ alert.residence_country }} · account opened {{ alert.account_opened }}</p>
+    </div>
+  </div>
+  <div class="case-badges">
+    <span class="badge {{ alert.severity }}">{{ alert.severity }} severity · {{ alert.score }}</span>
+    <span class="badge status status-{{ alert.status }}">{{ alert.status.replace('_', ' ') }}</span>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">KYC profile</p>
+        <h2>Customer profile</h2>
+      </div>
+    </div>
+    <dl class="profile-list">
+      <div><dt>Residence</dt><dd>{{ alert.residence_country }}</dd></div>
+      <div><dt>Occupation</dt><dd>{{ alert.occupation }}</dd></div>
+      <div><dt>Risk rating</dt><dd>{{ alert.risk_rating }}</dd></div>
+      <div><dt>PEP</dt><dd>{{ 'Yes' if alert.pep_flag else 'No' }}</dd></div>
+      <div><dt>Account opened</dt><dd>{{ alert.account_opened }}</dd></div>
+      <div><dt>Expected income</dt><dd>{{ alert.expected_monthly_income_eur | money }} / month</dd></div>
+      <div><dt>Assigned to</dt><dd>{{ alert.assigned_to or 'Unassigned' }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel evidence-panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Detection output</p>
+        <h2>Why this alert fired</h2>
+      </div>
+      <span class="score-ring {{ alert.severity }}">{{ alert.score }}</span>
+    </div>
+    <p class="reason-text">{{ alert.reason }}</p>
+    <div class="evidence-box">
+      <strong>Evidence</strong>
+      <p>{{ alert.evidence }}</p>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div>
+      <p class="eyebrow">Account activity</p>
+      <h2>Customer transactions</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Direction</th><th>Amount</th>
+          <th>Counterparty</th><th>Channel</th><th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn in transactions %}
+        <tr>
+          <td>{{ txn.txn_date }}</td>
+          <td><span class="direction {{ txn.direction }}">{{ txn.direction }}</span></td>
+          <td class="amount">{{ txn.amount_eur | money }}</td>
+          <td>{{ txn.counterparty_name }} <span class="muted">({{ txn.counterparty_country }})</span></td>
+          <td>{{ txn.channel.replace('_', ' ') }}</td>
+          <td>{{ txn.description }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+
+<section class="panel" id="workflow">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Investigation workflow</p>
+      <h2>Stage: {{ case_workflow.workflow.stage.replace('_', ' ') }}</h2>
+      <p class="muted">
+        Evidence checklist {{ case_workflow.required_done }}/{{ case_workflow.required_total }} required items complete.
+        QA status: {{ case_workflow.workflow.qa_status.replace('_', ' ') }}.
+        {% if case_workflow.workflow.decided_by %}Proposed by {{ case_workflow.workflow.decided_by }}.{% endif %}
+        {% if case_workflow.workflow.qa_by %}QA by {{ case_workflow.workflow.qa_by }}: {{ case_workflow.workflow.qa_note }}{% endif %}
+      </p>
+    </div>
+    <span class="score-ring {{ 'low' if case_workflow.complete else 'medium' }}">
+      {{ case_workflow.required_done }}/{{ case_workflow.required_total }}
+    </span>
+  </div>
+
+  <div class="workflow-links">
+    <a class="button-link secondary-button" href="/customers/{{ alert.customer_id }}">Customer 360</a>
+    <a class="button-link secondary-button" href="/customers/{{ alert.customer_id }}#kyc">KYC checklist</a>
+    <a class="button-link secondary-button" href="/customers/{{ alert.customer_id }}#screening">Screening</a>
+    <a class="button-link secondary-button" href="/network?customer_id={{ alert.customer_id }}">Network graph</a>
+    {% if can('case:qa') %}<a class="button-link dark-button" href="/qa">Senior QA queue</a>{% endif %}
+  </div>
+
+  <div class="factor-list">
+    {% for item in case_workflow.checklist %}
+    <div class="factor-row">
+      <div>
+        <strong>{{ item.label }}</strong>
+        <small>
+          {{ 'Required' if item.required else 'Optional' }}
+          {% if item.done %}· done by {{ item.done_by }} on {{ item.done_at }}{% else %}· not done{% endif %}
+        </small>
+      </div>
+      <span class="badge {{ 'low' if item.done else 'high' if item.required else 'status' }}">
+        {{ 'done' if item.done else 'missing' if item.required else 'optional' }}
+      </span>
+      {% if can('case:write') and alert.status not in ['closed', 'escalated'] %}
+      <form method="post" action="/alerts/{{ alert.id }}/checklist/{{ item.item_key }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="done" value="{{ '0' if item.done else '1' }}">
+        <button type="submit">{{ 'Undo' if item.done else 'Mark done' }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted small-note">
+    Decision rules: L1 escalation goes to L2 investigation. High-severity
+    closure and SAR escalation need senior QA approval by a different person.
+  </p>
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div>
+      <p class="eyebrow">Case handling</p>
+      <h2>Analyst actions</h2>
+    </div>
+  </div>
+
+  {% if not can('case:write') and not can('case:decide') %}
+    <div class="locked-state">
+      <span class="locked-icon">i</span>
+      <div>
+        <strong>Read-only for {{ current_analyst.role_label }}.</strong>
+        <p>You can investigate the evidence, notes and audit trail, but this role cannot change the case. That is separation of duties working correctly.</p>
+      </div>
+    </div>
+  {% elif alert.status in ['closed', 'escalated'] %}
+    <div class="locked-state">
+      <span class="locked-icon">✓</span>
+      <div>
+        <strong>This alert is {{ alert.status }} and locked.</strong>
+        <p>Final decisions cannot be changed in this MVP. The notes and audit trail below preserve the decision record.</p>
+      </div>
+    </div>
+  {% else %}
+  <div class="action-grid">
+    <div class="action-box">
+      <h3>Assign</h3>
+      <p class="muted">Take ownership and move the alert into review.</p>
+      <form method="post" action="/alerts/{{ alert.id }}/assign">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="muted">Signed in as <strong>{{ current_analyst.display_name }}</strong> (@{{ current_analyst.username }}).</p>
+        <button type="submit">Assign to me</button>
+      </form>
+    </div>
+
+    <div class="action-box">
+      <h3>Add investigation note</h3>
+      <p class="muted">Record what you checked and what remains unexplained.</p>
+      <form method="post" action="/alerts/{{ alert.id }}/note">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="note-text">Note</label>
+        <textarea id="note-text" name="note" required
+          placeholder="What did you check? What is still unexplained?"></textarea>
+        <button type="submit">Add note</button>
+      </form>
+    </div>
+
+    {% if can('case:decide') %}
+    <div class="action-box decision-box">
+      <h3>Decision</h3>
+      <p class="muted">Complete the evidence checklist first. A written rationale is required; high-severity decisions go to senior QA.</p>
+      <form method="post" action="/alerts/{{ alert.id }}/decide">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="disposition">Disposition</label>
+        <select id="disposition" name="disposition">
+          <option value="false_positive">False positive</option>
+          <option value="explained" selected>Explained / legitimate activity</option>
+          <option value="suspicious">Suspicious — escalate</option>
+        </select>
+        <label for="rationale">Rationale</label>
+        <textarea id="rationale" name="rationale" required
+          placeholder="Why are you closing or escalating this alert?"></textarea>
+        <div class="button-row">
+          <button class="secondary" type="submit" name="action" value="close">
+            Close alert
+          </button>
+          <button class="danger" type="submit" name="action" value="escalate">
+            Escalate alert
+          </button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Investigation record</p>
+        <h2>Case notes</h2>
+      </div>
+    </div>
+    {% if notes %}
+      <div class="timeline">
+        {% for note in notes %}
+        <article class="timeline-item">
+          <span class="timeline-dot"></span>
+          <div>
+            <p class="timeline-meta"><strong>{{ note.analyst }}</strong> · {{ note.created_at }} UTC</p>
+            <p>{{ note.note }}</p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><strong>No case notes yet.</strong><p>Investigation notes will appear here.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Accountability</p>
+        <h2>Audit trail</h2>
+      </div>
+    </div>
+    {% if audit_rows %}
+      <div class="timeline">
+        {% for row in audit_rows %}
+        <article class="timeline-item">
+          <span class="timeline-dot audit"></span>
+          <div>
+            <p class="timeline-meta"><strong>{{ row.action.replace('_', ' ') }}</strong> · {{ row.created_at }} UTC</p>
+            <p><strong>{{ row.analyst }}:</strong> {{ row.details }}</p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><strong>No analyst actions yet.</strong><p>Every action will be recorded here.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

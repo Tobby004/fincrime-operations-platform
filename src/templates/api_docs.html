@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}API ingestion · FinCrime Operations Platform{% endblock %}
+{% block heading %}API ingestion{% endblock %}
+{% block content %}
+<section class="hero-panel">
+  <div>
+    <p class="eyebrow light">Integration simulation · fictional data</p>
+    <h2>Transactions arrive by API</h2>
+    <p>Authenticated, validated and idempotent ingestion — a retried request can never duplicate money.</p>
+  </div>
+  <div class="hero-stat"><strong>201</strong><span>created · 200 duplicate ignored · 422 invalid</span></div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Simulator</p><h2>Send a fictional transaction</h2></div></div>
+    <form method="post" action="/api-docs">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>External ID (idempotency key)</label>
+      <input name="external_id" value="sim-demo-001" required>
+      <label>Customer ID (2 = Maria Silva)</label>
+      <input name="customer_id" type="number" value="2" required>
+      <label>Date</label>
+      <input name="txn_date" type="date" value="2026-12-21" required>
+      <label>Direction</label>
+      <select name="direction"><option>credit</option><option>debit</option></select>
+      <label>Amount EUR</label>
+      <input name="amount_eur" type="number" step="0.01" value="9500" required>
+      <label>Counterparty</label>
+      <input name="counterparty_name" value="Cash deposit" required>
+      <label>Counterparty country</label>
+      <input name="counterparty_country" value="LT" maxlength="2" required>
+      <label>Channel</label>
+      <select name="channel"><option>cash</option><option>bank_transfer</option><option>card</option></select>
+      <button type="submit">Ingest transaction</button>
+    </form>
+    {% if result %}
+      <div class="evidence-box">
+        <strong>Response {{ result.status }} — {{ result.body.status or result.body.error }}</strong>
+        <p>{{ result.body.message or result.body.fields }}</p>
+        <p class="muted">Send the same External ID again: it returns duplicate_ignored and creates nothing.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Developer view</p><h2>API contract</h2></div></div>
+    <pre class="code-block">POST /api/transactions
+X-API-Key: lab-demo-key-change-me
+Content-Type: application/json
+
+{
+  "external_id": "bank-txn-1001",
+  "customer_id": 2,
+  "txn_date": "2026-12-21",
+  "direction": "credit",
+  "amount_eur": 9500,
+  "counterparty_name": "Cash deposit",
+  "counterparty_country": "LT",
+  "channel": "cash"
+}</pre>
+    <pre class="code-block">curl -X POST http://127.0.0.1:5001/api/transactions \
+  -H "X-API-Key: lab-demo-key-change-me" \
+  -H "Content-Type: application/json" \
+  -d '{"external_id":"bank-txn-1001","customer_id":2,
+       "txn_date":"2026-12-21","direction":"credit",
+       "amount_eur":9500,"counterparty_name":"Cash deposit",
+       "counterparty_country":"LT","channel":"cash"}'</pre>
+    <p class="muted">Also available: <code>GET /api/health</code> and <code>GET /api/alerts/summary</code> (API key required). Set a real key with the <code>FINCRIME_API_KEY</code> environment variable outside the lab.</p>
+
+    <h3>Recent ingestions</h3>
+    {% if recent %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>External ID</th><th>Transaction</th><th>Source</th><th>Received</th></tr></thead>
+      <tbody>{% for row in recent %}
+        <tr><td>{{ row.external_id }}</td><td>#{{ row.transaction_id }}</td><td>{{ row.source }}</td><td>{{ row.received_at }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}
+      <div class="empty-state"><strong>Nothing ingested yet.</strong><p>Use the simulator on the left.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

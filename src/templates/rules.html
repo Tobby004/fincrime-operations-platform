@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Rule library · FinCrime Operations Platform{% endblock %}
+{% block heading %}Rule library{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Transaction monitoring · 12 typologies</p>
+      <h2>What each rule is looking for</h2>
+      <p class="muted">
+        Explainable rules over fictional data. An alert means review is needed,
+        not that a crime is proven. Detection runs over the current fictional
+        transactions and never resets existing analyst decisions.
+      </p>
+    </div>
+    <div>
+      {% if can('rules:run') %}
+      <form method="post" action="/rules/run" style="display:inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Run detection</button>
+      </form>
+      {% endif %}
+      <a class="button-link dark-button" href="/alerts">Open alert queue</a>
+    </div>
+  </div>
+
+  <div class="rule-grid">
+    {% for rule in rules %}
+    <article class="rule-card">
+      <span class="badge status">{{ rule.code }}</span>
+      <h3>{{ rule.name }}</h3>
+      <p><strong>Typology:</strong> {{ rule.typology }}</p>
+      <p><strong>Logic:</strong> {{ rule.logic }}</p>
+      <div class="rule-meta">
+        <span class="badge {{ 'high' if rule.high_count else 'medium' if rule.total else 'low' }}">
+          {{ rule.total }} alert(s)
+        </span>
+        <span class="badge status">{{ rule.high_count }} high</span>
+        <span class="badge status">{{ rule.open_count }} open</span>
+        {% if rule.total %}
+          <a class="button-link secondary-button" href="/alerts?q={{ rule.name | urlencode }}">View alerts</a>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

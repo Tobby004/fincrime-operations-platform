@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Access denied · FinCrime Operations Platform{% endblock %}
+{% block heading %}Access denied{% endblock %}
+{% block content %}
+<section class="panel forbidden-panel">
+  <span class="locked-icon">!</span>
+  <div>
+    <p class="eyebrow">Separation of duties</p>
+    <h2>Your role cannot do that.</h2>
+    <p class="muted">
+      You are signed in as <strong>{{ current_analyst.display_name }}</strong>
+      ({{ current_analyst.role_label }}). This action needs the
+      <code>{{ permission }}</code> permission. The attempt has been recorded
+      in the system audit log — exactly as a real operations platform should.
+    </p>
+    <div class="button-row">
+      <a class="button-link dark-button" href="/">Back to dashboard</a>
+      <a class="button-link secondary-button" href="/profile">View my permissions</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

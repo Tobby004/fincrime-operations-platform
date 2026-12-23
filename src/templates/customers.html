@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Customers · Financial Crime Alert Triage Lab{% endblock %}
+{% block heading %}Customers{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">KYC profiles</p>
+      <h2>Fictional customer directory</h2>
+      <p class="muted">{{ total }} fictional customers · page {{ page }} of {{ total_pages }}. Open a customer to review profile, transactions, and linked alerts.</p>
+    </div>
+  </div>
+
+  <form class="search-form" method="get" action="/customers">
+    <div>
+      <label for="q">Search customers</label>
+      <input id="q" name="q" value="{{ query_text }}" placeholder="Name, occupation, or country">
+    </div>
+    <button type="submit">Search</button>
+    {% if query_text %}<a class="button-link secondary-button" href="/customers">Reset</a>{% endif %}
+  </form>
+
+  {% if customers %}
+  <div class="customer-grid">
+    {% for customer in customers %}
+    <a class="customer-card" href="/customers/{{ customer.id }}">
+      <span class="avatar avatar-large">{{ customer.full_name.split()[0][0] }}{{ customer.full_name.split()[-1][0] }}</span>
+      <span class="customer-card-main">
+        <strong>{{ customer.full_name }}</strong>
+        <small>{{ customer.occupation }} · {{ customer.residence_country }}</small>
+        <small>Expected income {{ customer.expected_monthly_income_eur | money }} / month</small>
+      </span>
+      <span class="customer-metrics">
+        <span><strong>{{ customer.open_alerts }}</strong><small>open</small></span>
+        <span><strong>{{ customer.alert_count }}</strong><small>alerts</small></span>
+        <span><strong>{{ customer.highest_score or '—' }}</strong><small>max score</small></span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  <nav class="pagination" aria-label="Customer pages">
+    {% if page > 1 %}<a href="/customers?q={{ query_text }}&page={{ page - 1 }}">← Previous</a>{% endif %}
+    <span>Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="/customers?q={{ query_text }}&page={{ page + 1 }}">Next →</a>{% endif %}
+  </nav>
+  {% else %}
+    <div class="empty-state"><strong>No customers match that search.</strong><p>Try a different name, occupation, or country.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+# Local database and backups - rebuild with src/reset_demo_data.py
+data/*.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store

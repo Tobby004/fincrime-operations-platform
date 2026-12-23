@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}{{ customer.full_name }} · Customer 360{% endblock %}
+{% block heading %}Customer 360{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/customers">← Back to customers</a>
+<a class="back-link" href="/network?customer_id={{ customer.id }}">View network graph →</a>
+
+<section class="case-hero">
+  <div class="case-title">
+    <span class="avatar avatar-large">{{ customer.full_name.split()[0][0] }}{{ customer.full_name.split()[-1][0] }}</span>
+    <div>
+      <p class="eyebrow">Fictional KYC profile · Customer #{{ customer.id }}</p>
+      <h2>{{ customer.full_name }}</h2>
+      <p class="muted">{{ customer.occupation }} · {{ customer.residence_country }} · account opened {{ customer.account_opened }}</p>
+    </div>
+  </div>
+  <div class="case-badges">
+    <span class="badge {{ customer360.band }}">{{ customer360.band }} customer risk · {{ customer360.score }}</span>
+    <span class="badge status">KYC rating: {{ customer.risk_rating }}</span>
+    <span class="badge status">PEP: {{ 'Yes' if customer.pep_flag else 'No' }}</span>
+  </div>
+</section>
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-blue"><span class="kpi-icon">€</span><span><strong>{{ customer360.summary.total_credit | money }}</strong><small>Total credits</small></span></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">→</span><span><strong>{{ customer360.summary.total_debit | money }}</strong><small>Total debits</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">#</span><span><strong>{{ customer360.summary.transaction_count }}</strong><small>Transactions</small></span></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ customer360.summary.open_alerts }}</strong><small>Open alerts</small></span></article>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Explainable risk model</p>
+        <h2>Why this customer scores {{ customer360.score }}</h2>
+        <p class="muted">{{ customer360.recommended_action }}. Teaching model over fictional data — every point is listed.</p>
+      </div>
+      <span class="score-ring {{ customer360.band }}">{{ customer360.score }}</span>
+    </div>
+    <div class="factor-list">
+      {% for factor in customer360.factors %}
+      <div class="factor-row">
+        <div>
+          <strong>{{ factor.label }}</strong>
+          <small>{{ factor.detail }}</small>
+        </div>
+        <span class="badge {{ 'high' if factor.points >= 15 else 'medium' if factor.points > 0 else 'low' }}">
+          +{{ factor.points }} pts
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Expected vs actual</p>
+        <h2>Does activity match the profile?</h2>
+      </div>
+    </div>
+    <dl class="profile-list">
+      <div><dt>Expected income</dt><dd>{{ customer360.expected_vs_actual.expected_monthly_income | money }} / month</dd></div>
+      <div><dt>Peak credit month</dt><dd>{{ customer360.expected_vs_actual.peak_month }}</dd></div>
+      <div><dt>Peak month credits</dt><dd>{{ customer360.expected_vs_actual.peak_month_credit | money }}</dd></div>
+      <div><dt>Peak month debits</dt><dd>{{ customer360.expected_vs_actual.peak_month_debit | money }}</dd></div>
+      <div><dt>Income multiple</dt><dd>{{ customer360.expected_vs_actual.income_multiple }}x expected</dd></div>
+      <div><dt>Variance</dt><dd>{{ customer360.expected_vs_actual.variance_eur | money }}</dd></div>
+      <div><dt>Cash share of credits</dt><dd>{{ customer360.summary.cash_share }}%</dd></div>
+      <div><dt>Counterparties / countries</dt><dd>{{ customer360.summary.counterparty_count }} / {{ customer360.summary.countries | join(', ') }}</dd></div>
+    </dl>
+    <div class="evidence-box">
+      <strong>Analyst question</strong>
+      <p>
+        {% if customer360.expected_vs_actual.income_multiple >= 2 %}
+          Peak credits are {{ customer360.expected_vs_actual.income_multiple }}x expected income.
+          What source of funds explains the difference, and is it documented?
+        {% else %}
+          Peak credits are broadly in line with expected income.
+          Do counterparties and channels still make sense for this profile?
+        {% endif %}
+      </p>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div>
+      <p class="eyebrow">Activity timeline</p>
+      <h2>Monthly credits and debits</h2>
+      <p class="muted">Green = credits in, amber = debits out. Look for spikes, dormant gaps and pass-through months.</p>
+    </div>
+  </div>
+  {% if customer360.months %}
+  <div class="month-chart">
+    {% for month in customer360.months %}
+    <div class="month-row">
+      <strong>{{ month.month }}</strong>
+      <div class="month-bars">
+        <span class="month-bar credit" style="width: {{ month.credit_width }}%"></span>
+        <span class="month-bar debit" style="width: {{ month.debit_width }}%"></span>
+      </div>
+      <span class="month-values">
+        <span class="direction credit">In {{ month.credit | money }}</span>
+        <span class="direction debit">Out {{ month.debit | money }}</span>
+        <small>{{ month.count }} txn · net {{ month.net | money }}</small>
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No transactions.</strong><p>No fictional activity to chart.</p></div>
+  {% endif %}
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div><p class="eyebrow">Counterparties</p><h2>Who they transact with</h2></div>
+    </div>
+    {% if customer360.counterparties %}
+    <div class="priority-list">
+      {% for party in customer360.counterparties %}
+      <a class="priority-item" href="/search?q={{ party.name | urlencode }}">
+        <span class="avatar">{{ party.name.split()[0][0] }}</span>
+        <span class="priority-main">
+          <strong>{{ party.name }} <span class="muted">({{ party.country }})</span></strong>
+          <small>{{ party.count }} transaction(s) · in {{ party.credit | money }} · out {{ party.debit | money }}</small>
+        </span>
+        {% if party.high_risk_country %}<span class="badge high">lab high-risk country</span>{% endif %}
+        <strong>{{ party.total | money }}</strong>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty-state"><strong>No counterparties.</strong></div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div><p class="eyebrow">Monitoring</p><h2>Linked alerts</h2></div>
+    </div>
+    {% if alerts %}
+      <div class="priority-list">
+        {% for alert in alerts %}
+        <a class="priority-item" href="/alerts/{{ alert.id }}">
+          <span class="alert-id">#{{ alert.id }}</span>
+          <span class="priority-main"><strong>{{ alert.rule_name }}</strong><small>{{ alert.reason }}</small></span>
+          <span class="badge {{ alert.severity }}">{{ alert.severity }} · {{ alert.score }}</span>
+          <span class="badge sla-{{ alert.sla_state }}">{{ alert.sla_label }}</span>
+          <span class="badge status status-{{ alert.status }}">{{ alert.status.replace('_', ' ') }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><strong>No alerts for this customer.</strong><p>This profile is the normal-activity control case.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+
+<section class="panel" id="kyc">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">{{ kyc.profile.customer_type }} · {{ kyc.profile.due_diligence_level }}</p>
+      <h2>KYC / KYB checklist</h2>
+      <p class="muted">
+        {{ kyc.completeness }}% complete · {{ kyc.missing_count }} document(s) outstanding ·
+        next periodic review {{ kyc.profile.next_review_date }} ({{ kyc.profile.review_status.replace('_', ' ') }})
+      </p>
+    </div>
+    <span class="score-ring {{ 'low' if kyc.completeness == 100 else 'medium' if kyc.completeness >= 60 else 'high' }}">{{ kyc.completeness }}%</span>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+
+  <dl class="profile-list kyc-profile-list">
+    <div><dt>Due diligence level</dt><dd>{{ kyc.profile.due_diligence_level }}</dd></div>
+    <div><dt>Source of funds</dt><dd>{{ kyc.profile.source_of_funds }}</dd></div>
+    <div><dt>Source of wealth</dt><dd>{{ kyc.profile.source_of_wealth }}</dd></div>
+    <div><dt>Purpose of account</dt><dd>{{ kyc.profile.purpose_of_account }}</dd></div>
+  </dl>
+
+  <div class="factor-list section-title">
+    {% for document in kyc.documents %}
+    <div class="factor-row document-row">
+      <div>
+        <strong>{{ document.label }}</strong>
+        <small>{{ document.notes }}{% if document.expiry_date %} · expiry {{ document.expiry_date }}{% endif %}{% if document.verified_by %} · verified by {{ document.verified_by }}{% endif %}</small>
+      </div>
+      <span class="badge {{ 'low' if document.status == 'verified' else 'high' if document.status in ['missing', 'expired'] else 'medium' }}">{{ document.status }}</span>
+      {% if can('kyc:write') %}
+      <form class="document-action" method="post" action="/customers/{{ customer.id }}/kyc/documents/{{ document.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="sr-only" for="doc-status-{{ document.id }}">Set {{ document.label }} status</label>
+        <select id="doc-status-{{ document.id }}" name="status">
+          {% for status in ['verified', 'requested', 'missing', 'expired'] %}
+            <option value="{{ status }}" {{ 'selected' if document.status == status else '' }}>{{ status.title() }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Update</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if kyc.ubos %}
+  <h3 class="section-title">Beneficial owners (UBO) — {{ kyc.ubo_total }}% accounted for</h3>
+  <div class="priority-list">
+    {% for ubo in kyc.ubos %}
+    <div class="priority-item">
+      <span class="avatar">{{ ubo.full_name.split()[0][0] }}{{ ubo.full_name.split()[-1][0] }}</span>
+      <span class="priority-main">
+        <strong>{{ ubo.full_name }} <span class="muted">({{ ubo.country }})</span></strong>
+        <small>{{ ubo.control_type }} · PEP: {{ 'Yes' if ubo.pep_flag else 'No' }} · {{ 'Verified' if ubo.verified else 'Not verified' }}</small>
+      </span>
+      <strong>{{ ubo.ownership_percent }}%</strong>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h3 class="section-title">Requests for information ({{ kyc.open_rfis }} open)</h3>
+  {% if kyc.rfis %}
+  <div class="priority-list">
+    {% for rfi in kyc.rfis %}
+    <a class="priority-item" href="/rfis?status={{ rfi.status }}">
+      <span class="alert-id">RFI #{{ rfi.id }}</span>
+      <span class="priority-main"><strong>{{ rfi.subject }}</strong><small>Due {{ rfi.due_date }} · {{ rfi.question }}</small></span>
+      <span class="badge {{ 'high' if rfi.priority == 'high' else 'medium' if rfi.priority == 'medium' else 'low' }}">{{ rfi.priority }}</span>
+      <span class="badge status">{{ rfi.status }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No RFIs for this customer.</strong></div>
+  {% endif %}
+
+  {% if can('rfi:write') %}
+  <form class="rfi-create" method="post" action="/customers/{{ customer.id }}/rfis">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Create RFI</h3>
+    <label for="rfi-subject">Subject</label>
+    <input id="rfi-subject" name="subject" required placeholder="e.g. Source of funds for cash deposits">
+    <label for="rfi-question">Question to fictional customer</label>
+    <textarea id="rfi-question" name="question" required placeholder="What exactly must the customer explain or provide?"></textarea>
+    <div class="rfi-create-grid">
+      <div><label for="rfi-priority">Priority</label>
+        <select id="rfi-priority" name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
+      <div><label for="rfi-due">Due date</label><input id="rfi-due" name="due_date" type="date" value="2026-12-27" required></div>
+    </div>
+    <button type="submit">Create RFI</button>
+  </form>
+  {% else %}
+    <p class="muted small-note">KYC/RFI changes are read-only for {{ current_analyst.role_label }}.</p>
+  {% endif %}
+</section>
+
+
+<section class="panel" id="screening">
+  <div class="panel-heading compact">
+    <div>
+      <p class="eyebrow">Sanctions · PEP · adverse media</p>
+      <h2>Screening hits</h2>
+      <p class="muted">Fictional lab watchlist. A potential hit is not a confirmed match.</p>
+    </div>
+    <a class="button-link dark-button" href="/screening">Open screening queue</a>
+  </div>
+  {% if screening_hits %}
+  <div class="priority-list">
+    {% for hit in screening_hits %}
+    <a class="priority-item" href="/screening/hits/{{ hit.id }}">
+      <span class="alert-id">#{{ hit.id }}</span>
+      <span class="priority-main">
+        <strong>{{ hit.watchlist_name }} <span class="muted">({{ hit.entry_country }}{% if hit.entry_birth_year %}, born {{ hit.entry_birth_year }}{% endif %})</span></strong>
+        <small>{{ hit.match_reasons }}</small>
+      </span>
+      <span class="badge {{ 'high' if hit.entry_type == 'sanctions' else 'medium' if hit.entry_type == 'pep' else 'status' }}">{{ hit.entry_type.replace('_', ' ') }}</span>
+      <span class="badge {{ 'high' if hit.confidence_score >= 85 else 'medium' if hit.confidence_score >= 65 else 'low' }}">confidence {{ hit.confidence_score }}</span>
+      <span class="badge status">{{ hit.status.replace('_', ' ') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No screening hits for this customer.</strong><p>No fictional watchlist name scored at or above the 80% threshold.</p></div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div><p class="eyebrow">Account activity</p><h2>Transactions</h2></div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Direction</th><th>Amount</th><th>Counterparty</th><th>Channel</th><th>Description</th></tr></thead>
+      <tbody>
+        {% for txn in transactions %}
+        <tr>
+          <td>{{ txn.txn_date }}</td>
+          <td><span class="direction {{ txn.direction }}">{{ txn.direction }}</span></td>
+          <td class="amount">{{ txn.amount_eur | money }}</td>
+          <td>{{ txn.counterparty_name }} <span class="muted">({{ txn.counterparty_country }})</span></td>
+          <td>{{ txn.channel.replace('_', ' ') }}</td>
+          <td>{{ txn.description }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

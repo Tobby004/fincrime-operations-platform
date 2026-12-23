@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}FinCrime Operations Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span>
+          <strong>FinCrime Ops</strong>
+          <small>Operations Platform · Lab</small>
+        </span>
+      </a>
+
+      <nav class="side-nav" aria-label="Primary">
+        <p class="nav-label">Workspace</p>
+        <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">
+          <span class="nav-icon" aria-hidden="true">▦</span>
+          Dashboard
+        </a>
+        <a class="nav-link {% if request.path.startswith('/alerts') %}active{% endif %}" href="/alerts">
+          <span class="nav-icon" aria-hidden="true">◎</span>
+          Alert queue
+        </a>
+        <a class="nav-link {% if request.path.startswith('/customers') %}active{% endif %}" href="/customers">
+          <span class="nav-icon" aria-hidden="true">◉</span>
+          Customers
+        </a>
+        <a class="nav-link {% if request.path.startswith('/kyc') %}active{% endif %}" href="/kyc">
+          <span class="nav-icon" aria-hidden="true">▣</span>
+          KYC / KYB
+        </a>
+        <a class="nav-link {% if request.path.startswith('/rfis') %}active{% endif %}" href="/rfis">
+          <span class="nav-icon" aria-hidden="true">?</span>
+          RFI tracker
+        </a>
+        <a class="nav-link {% if request.path.startswith('/screening') %}active{% endif %}" href="/screening">
+          <span class="nav-icon" aria-hidden="true">◎</span>
+          Screening
+        </a>
+        <a class="nav-link {% if request.path.startswith('/rules') %}active{% endif %}" href="/rules">
+          <span class="nav-icon" aria-hidden="true">≡</span>
+          Rule library
+        </a>
+        <a class="nav-link {% if request.path.startswith('/network') %}active{% endif %}" href="/network">
+          <span class="nav-icon" aria-hidden="true">⬡</span>
+          Network graph
+        </a>
+        {% if can('case:qa') %}
+        <a class="nav-link {% if request.path.startswith('/qa') %}active{% endif %}" href="/qa">
+          <span class="nav-icon" aria-hidden="true">QA</span>
+          Senior QA
+        </a>
+        {% endif %}
+        <a class="nav-link {% if request.path.startswith('/rule-studio') %}active{% endif %}" href="/rule-studio">
+          <span class="nav-icon" aria-hidden="true">⚙</span>
+          Rule studio
+        </a>
+        <a class="nav-link {% if request.path.startswith('/sar') %}active{% endif %}" href="/sar">
+          <span class="nav-icon" aria-hidden="true">§</span>
+          SAR reports
+        </a>
+        {% if can('analytics:view') %}
+        <a class="nav-link {% if request.path.startswith('/analytics') %}active{% endif %}" href="/analytics">
+          <span class="nav-icon" aria-hidden="true">▦</span>
+          Analytics
+        </a>
+        {% endif %}
+        {% if can('analytics:view') %}
+        <a class="nav-link {% if request.path.startswith('/api-docs') %}active{% endif %}" href="/api-docs">
+          <span class="nav-icon" aria-hidden="true">⇄</span>
+          API ingestion
+        </a>
+        {% endif %}
+        <a class="nav-link {% if request.path.startswith('/reports') %}active{% endif %}" href="/reports">
+          <span class="nav-icon" aria-hidden="true">↥</span>
+          Reports
+        </a>
+        {% if can('audit:view') %}
+        <a class="nav-link {% if request.path.startswith('/audit') %}active{% endif %}" href="/audit">
+          <span class="nav-icon" aria-hidden="true">✓</span>
+          Audit trail
+        </a>
+        {% endif %}
+      </nav>
+
+      <div class="sidebar-note">
+        <strong>Educational lab only</strong>
+        <p>Fictional data for learning. Not for real AML decisions or SAR filing.</p>
+      </div>
+
+      <a class="analyst-card {% if request.path == '/profile' %}active{% endif %}" href="/profile">
+        <span class="avatar avatar-light">{{ current_analyst.initials }}</span>
+        <span class="analyst-meta">
+          <strong>{{ current_analyst.display_name }}</strong>
+          <small>{{ current_analyst.role_label }} · @{{ current_analyst.username }}</small>
+        </span>
+        <span class="profile-arrow" aria-hidden="true">›</span>
+      </a>
+      <form class="logout-form" method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="logout-button" type="submit">Log out</button>
+      </form>
+    </aside>
+
+    <div class="content">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Transaction monitoring</p>
+          <h1>{% block heading %}Alert operations{% endblock %}</h1>
+        </div>
+        <form class="global-search" method="get" action="/search" role="search">
+          <label class="sr-only" for="global-q">Global search</label>
+          <input id="global-q" name="q" placeholder="Search customer, alert, counterparty…  ( / )">
+          <button type="submit">Search</button>
+        </form>
+        <span class="environment-pill"><span class="live-dot"></span> Educational lab</span>
+        <form class="topbar-logout" method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="secondary" type="submit">Log out</button>
+        </form>
+      </header>
+
+      <main class="page">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="page-footer">
+        Educational simulation with fictional data. An alert means review is needed, not that a crime is proven.
+      </footer>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

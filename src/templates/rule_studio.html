@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Rule studio · FinCrime Operations Platform{% endblock %}
+{% block heading %}Rule studio{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Shadow mode · fictional transactions</p>
+      <h2>Backtest a threshold before you change it</h2>
+      <p class="muted">Backtests never create alerts. They show what a threshold would have done, so you can judge the false-positive cost first. Default thresholds reproduce the current alert counts exactly.</p>
+    </div>
+  </div>
+
+  <form class="filter-form" method="get" action="/rule-studio">
+    <div>
+      <label for="rule-select">Rule</label>
+      <select id="rule-select" name="rule_code">
+        {% for code, rule in rules.items() %}
+          <option value="{{ code }}" {{ 'selected' if code == rule_code else '' }}>{{ rule.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-actions"><button type="submit">Load rule</button></div>
+  </form>
+
+  <form method="post" action="/rule-studio">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="rule_code" value="{{ rule_code }}">
+    <div class="filter-form">
+      {% for key, (label, default) in rules[rule_code].params.items() %}
+      <div>
+        <label for="param-{{ key }}">{{ label }} (default {{ default }})</label>
+        <input id="param-{{ key }}" name="{{ key }}" type="number" step="any" value="{{ params[key] }}">
+      </div>
+      {% endfor %}
+    </div>
+    {% if can('rules:run') %}
+      <button type="submit" name="action" value="backtest">Run backtest</button>
+    {% else %}
+      <p class="muted">L2, Senior or Manager can run backtests. You can view current results.</p>
+    {% endif %}
+
+    <section class="kpi-grid customer-kpis">
+      <article class="kpi-card accent-blue"><span class="kpi-icon">◎</span><span><strong>{{ result.hit_count }}</strong><small>Customers would alert</small></span></article>
+      <article class="kpi-card accent-violet"><span class="kpi-icon">=</span><span><strong>{{ result.current_customers }}</strong><small>Customers alert today</small></span></article>
+      <article class="kpi-card {{ 'accent-green' if result.delta <= 0 else 'accent-amber' }}"><span class="kpi-icon">Δ</span><span><strong>{{ '%+d' | format(result.delta) }}</strong><small>Change vs today</small></span></article>
+      <article class="kpi-card accent-green"><span class="kpi-icon">%</span><span><strong>{{ result.proxy_precision }}%</strong><small>Proxy precision: hits already carrying a high alert</small></span></article>
+    </section>
+    <p class="muted">
+      Control customer Jonas Petrauskas:
+      <strong>{{ 'WOULD ALERT — false positive warning' if result.control_hit else 'still clean ✓' }}</strong>.
+      Proxy precision is a teaching proxy, not ground truth.
+    </p>
+
+    {% if result.hits %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Customer</th><th>KYC risk</th><th>Amount</th><th>Why it fires</th></tr></thead>
+        <tbody>
+        {% for hit in result.hits %}
+          <tr>
+            <td><a href="/customers/{{ hit.customer_id }}">{{ hit.full_name }}</a></td>
+            <td><span class="badge {{ hit.risk_rating }}">{{ hit.risk_rating }}</span></td>
+            <td class="amount">{{ hit.amount | money }}</td>
+            <td>{{ hit.detail }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty-state"><strong>No customers would alert at these thresholds.</strong><p>That may mean the rule is now blind. Check what you would miss.</p></div>
+    {% endif %}
+
+    {% if can('rules:save') %}
+    <label for="rationale">Version rationale (required to save)</label>
+    <textarea id="rationale" name="rationale" placeholder="Why change this threshold? What did the backtest show?"></textarea>
+    <button type="submit" name="action" value="save">Save as shadow version</button>
+    {% endif %}
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div><p class="eyebrow">Governance</p><h2>Saved rule versions</h2></div>
+  </div>
+  {% if versions %}
+  <div class="priority-list">
+    {% for version in versions %}
+    <div class="priority-item">
+      <span class="priority-main">
+        <strong>{{ version.rule_code }} v{{ version.version }}</strong>
+        <small>{{ version.params_json }} · {{ version.backtest_hits }} backtest hits · by {{ version.created_by }} · {{ version.rationale }}</small>
+      </span>
+      <span class="badge {{ 'low' if version.status == 'active' else 'medium' if version.status == 'shadow' else 'status' }}">{{ version.status }}</span>
+      {% if can('rules:save') and version.status != 'active' %}
+      <form method="post" action="/rule-studio/{{ version.id }}/activate">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Activate</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No saved versions yet.</strong><p>Run a backtest, write the rationale, save it in shadow mode.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

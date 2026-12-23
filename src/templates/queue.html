@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Alert queue · Financial Crime Alert Triage Lab{% endblock %}
+{% block heading %}Alert queue{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Case management · educational data</p>
+      <h2>Work the queue</h2>
+      <p class="muted">{{ total }} alert{{ '' if total == 1 else 's' }} found · page {{ page }} of {{ total_pages }} · {{ per_page }} per page.</p>
+    </div>
+    {% if can('reports:export') %}
+      <a class="button-link dark-button" href="/reports/alerts.csv">Export CSV</a>
+    {% else %}
+      <span class="badge status" title="Export needs Senior, Manager or Auditor role">Export: senior/manager/auditor only</span>
+    {% endif %}
+  </div>
+
+  <nav class="saved-views" aria-label="Saved views">
+    <a href="/alerts" class="{{ 'active' if not selected_view else '' }}">All alerts</a>
+    <a href="/alerts?view=my_queue" class="{{ 'active' if selected_view == 'my_queue' else '' }}">My queue</a>
+    <a href="/alerts?view=unassigned" class="{{ 'active' if selected_view == 'unassigned' else '' }}">Unassigned</a>
+    <a href="/alerts?view=high_new" class="{{ 'active' if selected_view == 'high_new' else '' }}">High + new</a>
+    <a href="/alerts?view=sla_risk" class="{{ 'active' if selected_view == 'sla_risk' else '' }}">SLA risk</a>
+  </nav>
+
+  <form class="filter-form" method="get" action="/alerts">
+    <div class="filter-search">
+      <label for="q">Search</label>
+      <input id="q" name="q" value="{{ query_text }}" placeholder="Customer, rule, owner, or alert ID">
+    </div>
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for status in statuses %}
+          <option value="{{ status }}" {{ 'selected' if selected_status == status else '' }}>{{ status.replace('_', ' ').title() }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="severity">Severity</label>
+      <select id="severity" name="severity">
+        <option value="">All severities</option>
+        {% for severity in severities %}
+          <option value="{{ severity }}" {{ 'selected' if selected_severity == severity else '' }}>{{ severity.title() }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="owner">Owner</label>
+      <select id="owner" name="owner">
+        <option value="">All owners</option>
+        <option value="unassigned" {{ 'selected' if selected_owner == 'unassigned' else '' }}>Unassigned</option>
+        {% for owner in owners %}
+          <option value="{{ owner }}" {{ 'selected' if selected_owner == owner else '' }}>{{ owner }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="sort">Sort</label>
+      <select id="sort" name="sort">
+        <option value="score_desc" {{ 'selected' if selected_sort == 'score_desc' else '' }}>Highest score</option>
+        <option value="score_asc" {{ 'selected' if selected_sort == 'score_asc' else '' }}>Lowest score</option>
+        <option value="oldest" {{ 'selected' if selected_sort == 'oldest' else '' }}>Oldest first</option>
+        <option value="newest" {{ 'selected' if selected_sort == 'newest' else '' }}>Newest first</option>
+        <option value="customer" {{ 'selected' if selected_sort == 'customer' else '' }}>Customer A–Z</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit">Apply filters</button>
+      <a class="button-link secondary-button" href="/alerts">Reset</a>
+    </div>
+  </form>
+
+  {% if alerts %}
+  <form method="post" action="/alerts/bulk-assign">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if can('case:bulk_assign') %}
+    <div class="bulk-bar">
+      <strong id="selected-count">0 selected</strong>
+      <label class="sr-only" for="bulk-analyst">Assign selected alerts to</label>
+      <select id="bulk-analyst" name="analyst" required>
+        {% for user in assignable_users %}
+          <option value="{{ user.username }}" {{ 'selected' if user.username == current_analyst.username else '' }}>
+            {{ user.display_name }} · {{ user.role_label }}
+          </option>
+        {% endfor %}
+      </select>
+      <button id="bulk-assign-button" type="submit" disabled>Bulk assign</button>
+      <span class="muted">Final alerts are skipped and every assignment is audited.</span>
+    </div>
+    {% else %}
+    <div class="bulk-bar">
+      <strong>Read-only bulk actions</strong>
+      <span class="muted">
+        {{ current_analyst.role_label }} cannot bulk-assign.
+        {% if can('case:write') %}Open an alert and use “Assign to me”.{% endif %}
+      </span>
+    </div>
+    {% endif %}
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input id="select-all-alerts" type="checkbox" aria-label="Select all alerts on this page"></th>
+            <th>Alert</th><th>Customer</th><th>Detection rule</th>
+            <th>Risk score</th><th>SLA</th><th>Status</th><th>Owner</th>
+            <th><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr>
+            <td><input class="alert-checkbox" type="checkbox" name="alert_ids" value="{{ alert.id }}" aria-label="Select alert {{ alert.id }}"></td>
+            <td><span class="alert-id">#{{ alert.id }}</span><small class="cell-note">{{ alert.age_days }}d old</small></td>
+            <td>
+              <a class="customer-link" href="/alerts/{{ alert.id }}">
+                <span class="avatar">{{ alert.full_name.split()[0][0] }}{{ alert.full_name.split()[-1][0] }}</span>
+                <span>{{ alert.full_name }}</span>
+              </a>
+            </td>
+            <td>{{ alert.rule_name }}</td>
+            <td>
+              <div class="score-cell">
+                <span class="badge {{ alert.severity }}">{{ alert.severity }} · {{ alert.score }}</span>
+                <span class="score-track"><span class="score-fill {{ alert.severity }}" style="width: {{ alert.score }}%"></span></span>
+              </div>
+            </td>
+            <td><span class="badge sla-{{ alert.sla_state }}">{{ alert.sla_label }}</span></td>
+            <td><span class="badge status status-{{ alert.status }}">{{ alert.status.replace('_', ' ') }}</span></td>
+            <td>{{ alert.assigned_to or 'Unassigned' }}</td>
+            <td><a class="open-link" href="/alerts/{{ alert.id }}" aria-label="Open alert {{ alert.id }}">→</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </form>
+
+  <nav class="pagination" aria-label="Alert queue pages">
+    {% if page > 1 %}
+      <a href="/alerts?q={{ query_text }}&status={{ selected_status }}&severity={{ selected_severity }}&owner={{ selected_owner }}&view={{ selected_view }}&sort={{ selected_sort }}&page={{ page - 1 }}">← Previous</a>
+    {% endif %}
+    <span>Page {{ page }} of {{ total_pages }}</span>
+    {% if page < total_pages %}
+      <a href="/alerts?q={{ query_text }}&status={{ selected_status }}&severity={{ selected_severity }}&owner={{ selected_owner }}&view={{ selected_view }}&sort={{ selected_sort }}&page={{ page + 1 }}">Next →</a>
+    {% endif %}
+  </nav>
+  {% else %}
+    <div class="empty-state"><strong>No alerts match those filters.</strong><p>Reset the filters or try a different saved view.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,8 @@
+services:
+  fincrime-ops:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      SECRET_KEY: "change-me-outside-the-lab"
+      FINCRIME_API_KEY: "lab-demo-key-change-me"

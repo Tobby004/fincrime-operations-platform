@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Manager analytics · FinCrime Operations Platform{% endblock %}
+{% block heading %}Manager analytics{% endblock %}
+{% block content %}
+<section class="hero-panel">
+  <div>
+    <p class="eyebrow light">Operations control · {{ analytics.today }}</p>
+    <h2>Queue health at a glance</h2>
+    <p>SLA, ageing, workload, QA and rule noise — computed live from the fictional lab database.</p>
+  </div>
+  <div class="hero-stat">
+    <strong>{{ analytics.totals.open_alerts }}</strong>
+    <span>open alerts · {{ analytics.totals.open_high }} high</span>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ analytics.totals.overdue }}</strong><small>Overdue</small></span></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">◷</span><span><strong>{{ analytics.totals.due_soon }}</strong><small>Due within 2 days</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">?</span><span><strong>{{ analytics.totals.unassigned }}</strong><small>Unassigned open</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><span><strong>{{ analytics.totals.closed + analytics.totals.escalated }}</strong><small>Decisions recorded</small></span></article>
+  <article class="kpi-card accent-blue"><span class="kpi-icon">QA</span><span><strong>{{ analytics.qa.pending }}</strong><small>Waiting for QA</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">§</span><span><strong>{{ analytics.operations.sar_approved }}</strong><small>SAR reports approved</small></span></article>
+</section>
+
+<div class="detail-grid">
+  <section class="panel chart-panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Risk mix</p><h2>Open alerts by severity</h2></div></div>
+    {% for bar in analytics.severity_bars %}
+      <div class="bar-row"><span>{{ bar.label }}</span><div class="bar-track"><i class="bar-fill {{ bar.tone }}" style="width: {{ bar.width }}%"></i></div><strong>{{ bar.value }}</strong></div>
+    {% endfor %}
+  </section>
+  <section class="panel chart-panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Ageing</p><h2>How old is the queue?</h2></div></div>
+    {% for bar in analytics.ageing_bars %}
+      <div class="bar-row"><span>{{ bar.label }}</span><div class="bar-track"><i class="bar-fill {{ bar.tone }}" style="width: {{ bar.width }}%"></i></div><strong>{{ bar.value }}</strong></div>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Workload</p><h2>Open work by owner</h2></div></div>
+    {% if analytics.workload %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Owner</th><th>Open</th><th>High</th><th>Overdue</th></tr></thead>
+      <tbody>{% for row in analytics.workload %}
+        <tr><td>{{ row.owner }}</td><td>{{ row.open_alerts }}</td><td>{{ row.high_alerts }}</td><td>{{ row.overdue }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty-state"><strong>No open work.</strong></div>{% endif %}
+    <h3>Workflow stages</h3>
+    {% if analytics.stages %}
+      {% for stage in analytics.stages %}<span class="badge status">{{ stage.stage.replace('_', ' ') }} · {{ stage.n }}</span> {% endfor %}
+    {% else %}<p class="muted">No cases have entered the workflow yet.</p>{% endif %}
+    <p class="muted">QA: {{ analytics.qa.approved }} approved · {{ analytics.qa.returned }} returned · {{ analytics.qa.pending }} pending.</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact"><div><p class="eyebrow">Operations</p><h2>Control queues</h2></div></div>
+    <div class="ops-grid">
+      <a href="/kyc"><strong>{{ analytics.operations.kyc_overdue }}</strong><span>KYC reviews overdue</span></a>
+      <a href="/kyc"><strong>{{ analytics.operations.kyc_outstanding_docs }}</strong><span>Documents outstanding</span></a>
+      <a href="/rfis"><strong>{{ analytics.operations.rfi_open }}</strong><span>RFIs open</span></a>
+      <a href="/screening"><strong>{{ analytics.operations.screening_potential }}</strong><span>Screening hits undecided</span></a>
+      <a href="/sar"><strong>{{ analytics.operations.sar_drafts }}</strong><span>SAR drafts</span></a>
+      <a href="/qa"><strong>{{ analytics.qa.pending }}</strong><span>QA waiting</span></a>
+    </div>
+    <div class="evidence-box">
+      <strong>Manager insights</strong>
+      {% for insight in analytics.insights %}<p>{{ insight }}</p>{% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">Detection quality</p><h2>Rule performance</h2><p class="muted">Volume is not quality. Use Rule studio to backtest before tuning the noisiest rules.</p></div>
+    <a class="button-link dark-button" href="/rule-studio">Open Rule studio</a>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rule</th><th>Volume</th><th>Total</th><th>Open</th><th>High</th><th>Avg score</th></tr></thead>
+    <tbody>{% for rule in analytics.rules %}
+      <tr>
+        <td>{{ rule.rule_name }}</td>
+        <td><div class="bar-track mini"><i class="bar-fill blue" style="width: {{ rule.width }}%"></i></div></td>
+        <td>{{ rule.total }}</td><td>{{ rule.open_alerts }}</td><td>{{ rule.high_alerts }}</td><td>{{ rule.avg_score }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

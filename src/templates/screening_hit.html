@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Screening hit #{{ hit.id }} · FinCrime Operations Platform{% endblock %}
+{% block heading %}Screening hit{% endblock %}
+{% block content %}
+<a class="back-link" href="/screening">← Back to screening</a>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="case-hero">
+  <div class="case-title">
+    <span class="avatar avatar-large">{{ hit.subject_name.split()[0][0] }}</span>
+    <div>
+      <p class="eyebrow">{{ hit.subject_type }} · hit #{{ hit.id }} · fictional watchlist</p>
+      <h2>{{ hit.subject_name }}</h2>
+      <p class="muted">Potential {{ hit.entry_type.replace('_', ' ') }} match against {{ hit.watchlist_name }}</p>
+    </div>
+  </div>
+  <div class="case-badges">
+    <span class="badge {{ 'high' if hit.entry_type == 'sanctions' else 'medium' if hit.entry_type == 'pep' else 'status' }}">{{ hit.entry_type.replace('_', ' ') }}</span>
+    <span class="badge status">{{ hit.status.replace('_', ' ') }}</span>
+    <span class="badge {{ 'high' if hit.confidence_score >= 85 else 'medium' if hit.confidence_score >= 65 else 'low' }}">confidence {{ hit.confidence_score }}</span>
+  </div>
+</section>
+
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div><p class="eyebrow">Disambiguation</p><h2>Subject vs watchlist entry</h2></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Field</th><th>Subject</th><th>Watchlist entry</th><th>Assessment</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>Name</strong></td><td>{{ hit.subject_name }}</td>
+            <td>{{ hit.watchlist_name }}{% if hit.aliases %}<small class="cell-note">aliases: {{ hit.aliases.replace(';', ', ') }}</small>{% endif %}</td>
+            <td>{{ hit.name_score }}% similar (matched “{{ hit.matched_name }}”)</td>
+          </tr>
+          <tr>
+            <td><strong>Birth year</strong></td>
+            <td>{{ hit.subject_birth_year or 'Not available' }}</td>
+            <td>{{ hit.entry_birth_year or 'Entity / not available' }}</td>
+            <td>
+              {% if hit.subject_birth_year and hit.entry_birth_year %}
+                {{ 'Matches' if hit.subject_birth_year == hit.entry_birth_year else 'Differs — supports false positive' }}
+              {% else %}Not comparable{% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Country</strong></td>
+            <td>{{ hit.subject_country or 'See transactions' }}</td>
+            <td>{{ hit.entry_country }}</td>
+            <td>
+              {% if hit.subject_country %}
+                {{ 'Matches' if hit.subject_country == hit.entry_country else 'Differs' }}
+              {% else %}Check counterparty countries{% endif %}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="evidence-box">
+      <strong>Why the system hit</strong>
+      <p>{{ hit.match_reasons }}.</p>
+      <p class="muted">{{ hit.entry_notes }} Source: {{ hit.source }}.</p>
+    </div>
+    {% if hit.customer_id %}
+      <p><a class="button-link dark-button" href="/customers/{{ hit.customer_id }}">Open Customer 360</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading compact">
+      <div>
+        <p class="eyebrow">Analyst decision</p>
+        <h2>Clear, escalate or confirm</h2>
+        <p class="muted">L1 can clear false positives and escalate. Only L2/Senior can confirm a match.</p>
+      </div>
+    </div>
+    {% if hit.rationale %}
+      <div class="evidence-box">
+        <strong>Current decision: {{ hit.status.replace('_', ' ') }}</strong>
+        <p>{{ hit.rationale }}</p>
+        <p class="muted">Decided by {{ hit.decided_by }} on {{ hit.decided_at }}.</p>
+      </div>
+    {% endif %}
+    {% if can('screening:decide') %}
+    <form method="post" action="/screening/hits/{{ hit.id }}/decide">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="decision">Decision</label>
+      <select id="decision" name="decision">
+        <option value="false_positive">False positive — not the same person/entity</option>
+        <option value="escalated">Escalate to L2 / Senior</option>
+        <option value="confirmed">Confirmed match (L2/Senior only)</option>
+      </select>
+      <label for="rationale">Rationale (required)</label>
+      <textarea id="rationale" name="rationale" required placeholder="e.g. Birth year differs by 39 years and country differs; name is common. No other identifier agrees."></textarea>
+      <button type="submit">Record decision</button>
+    </form>
+    {% else %}
+      <p class="muted">Screening decisions are read-only for {{ current_analyst.role_label }}.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

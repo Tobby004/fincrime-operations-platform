@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}RFI tracker · FinCrime Operations Platform{% endblock %}
+{% block heading %}RFI tracker{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-blue"><span class="kpi-icon">?</span><span><strong>{{ stats.total }}</strong><small>Total RFIs</small></span></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">…</span><span><strong>{{ stats.open_total }}</strong><small>Open / waiting</small></span></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ stats.overdue }}</strong><small>Overdue</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><span><strong>{{ stats.received }}</strong><small>Response received</small></span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Request for information</p>
+      <h2>Missing information, tracked to closure</h2>
+      <p class="muted">An RFI is not closed until a response is recorded. Fictional customers only.</p>
+    </div>
+    <a class="button-link dark-button" href="/kyc">Back to KYC queue</a>
+  </div>
+
+  <nav class="saved-views" aria-label="RFI status filters">
+    <a href="/rfis" class="{{ 'active' if not selected_status else '' }}">All RFIs</a>
+    {% for status in ['open', 'waiting', 'received', 'overdue', 'closed'] %}
+      <a href="/rfis?status={{ status }}" class="{{ 'active' if selected_status == status else '' }}">{{ status.title() }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if rfis %}
+  <div class="rfi-list">
+    {% for rfi in rfis %}
+    <article class="rfi-card">
+      <div class="rfi-main">
+        <p class="eyebrow">RFI #{{ rfi.id }} · due {{ rfi.due_date }} · created by {{ rfi.created_by }}</p>
+        <h3><a href="/customers/{{ rfi.customer_id }}#kyc">{{ rfi.full_name }}</a> — {{ rfi.subject }}</h3>
+        <p>{{ rfi.question }}</p>
+        {% if rfi.response %}
+          <div class="evidence-box"><strong>Customer response</strong><p>{{ rfi.response }}</p></div>
+        {% endif %}
+      </div>
+      <div class="rfi-side">
+        <span class="badge {{ 'high' if rfi.priority == 'high' else 'medium' if rfi.priority == 'medium' else 'low' }}">{{ rfi.priority }} priority</span>
+        <span class="badge status">{{ rfi.status }}</span>
+        {% if can('rfi:write') and rfi.status != 'closed' %}
+          {% if rfi.status == 'received' %}
+            <form method="post" action="/rfis/{{ rfi.id }}/close">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit">Close RFI</button>
+            </form>
+          {% else %}
+            <form method="post" action="/rfis/{{ rfi.id }}/respond">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label for="response-{{ rfi.id }}">Record fictional customer response</label>
+              <textarea id="response-{{ rfi.id }}" name="response" required placeholder="What did the customer provide or explain?"></textarea>
+              <button type="submit">Record response</button>
+            </form>
+          {% endif %}
+        {% elif not can('rfi:write') %}
+          <p class="muted small-note">Read-only for {{ current_analyst.role_label }}.</p>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No RFIs with this status.</strong><p>Try another filter.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

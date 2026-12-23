@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}KYC/KYB queue · FinCrime Operations Platform{% endblock %}
+{% block heading %}KYC / KYB queue{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ stats.missing_documents }}</strong><small>Documents not verified</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">E</span><span><strong>{{ stats.edd }}</strong><small>EDD customers</small></span></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">↻</span><span><strong>{{ stats.overdue_reviews }}</strong><small>Overdue periodic reviews</small></span></article>
+  <article class="kpi-card accent-blue"><span class="kpi-icon">?</span><span><strong>{{ stats.open_rfis }}</strong><small>Open RFIs</small></span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Customer due diligence · fictional metadata</p>
+      <h2>Work the KYC queue</h2>
+      <p class="muted">{{ customers | length }} customer(s) shown · {{ stats.business }} business (KYB) profiles in the lab.</p>
+    </div>
+    <a class="button-link dark-button" href="/rfis">Open RFI tracker</a>
+  </div>
+
+  <form class="filter-form kyc-filter" method="get" action="/kyc">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ query_text }}" placeholder="Customer or occupation"></div>
+    <div><label for="level">Due diligence</label>
+      <select id="level" name="level">
+        <option value="">CDD + EDD</option>
+        <option value="CDD" {{ 'selected' if selected_level == 'CDD' else '' }}>CDD</option>
+        <option value="EDD" {{ 'selected' if selected_level == 'EDD' else '' }}>EDD</option>
+      </select></div>
+    <div><label for="type">Customer type</label>
+      <select id="type" name="type">
+        <option value="">Individual + business</option>
+        <option value="individual" {{ 'selected' if selected_type == 'individual' else '' }}>Individual (KYC)</option>
+        <option value="business" {{ 'selected' if selected_type == 'business' else '' }}>Business (KYB)</option>
+      </select></div>
+    <div><label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        <option value="incomplete" {{ 'selected' if selected_status == 'incomplete' else '' }}>Incomplete documents</option>
+        <option value="complete" {{ 'selected' if selected_status == 'complete' else '' }}>Complete documents</option>
+        <option value="overdue" {{ 'selected' if selected_status == 'overdue' else '' }}>Review overdue</option>
+        <option value="due_soon" {{ 'selected' if selected_status == 'due_soon' else '' }}>Review due soon</option>
+      </select></div>
+    <div class="filter-actions"><button type="submit">Apply filters</button><a class="button-link secondary-button" href="/kyc">Reset</a></div>
+  </form>
+
+  {% if customers %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Customer</th><th>Type</th><th>Level</th><th>Documents</th><th>Completeness</th><th>Next review</th><th>Open RFIs</th><th></th></tr></thead>
+      <tbody>
+      {% for customer in customers %}
+        <tr>
+          <td><a class="customer-link" href="/customers/{{ customer.id }}#kyc"><span class="avatar">{{ customer.full_name.split()[0][0] }}{{ customer.full_name.split()[-1][0] }}</span><span>{{ customer.full_name }}<small class="cell-note">{{ customer.occupation }} · KYC {{ customer.risk_rating }}</small></span></a></td>
+          <td><span class="badge status">{{ customer.customer_type }}</span></td>
+          <td><span class="badge {{ 'high' if customer.due_diligence_level == 'EDD' else 'low' }}">{{ customer.due_diligence_level }}</span></td>
+          <td>{{ customer.verified_count }}/{{ customer.document_count }} verified{% if customer.missing_count %}<small class="cell-note">{{ customer.missing_count }} outstanding</small>{% endif %}</td>
+          <td><div class="score-cell"><span>{{ customer.completeness }}%</span><span class="score-track"><span class="score-fill {{ 'low' if customer.completeness == 100 else 'medium' if customer.completeness >= 60 else 'high' }}" style="width: {{ customer.completeness }}%"></span></span></div></td>
+          <td>{{ customer.next_review_date }}<small class="cell-note">{{ customer.review_status.replace('_', ' ') }}</small></td>
+          <td>{{ customer.open_rfis }}</td>
+          <td><a class="open-link" href="/customers/{{ customer.id }}#kyc" aria-label="Open KYC for {{ customer.full_name }}">→</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No customers match those filters.</strong><p>Reset the filters and try again.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

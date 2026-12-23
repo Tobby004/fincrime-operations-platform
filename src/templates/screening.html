@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Screening · FinCrime Operations Platform{% endblock %}
+{% block heading %}Screening{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-amber"><span class="kpi-icon">◎</span><span><strong>{{ stats.potential }}</strong><small>Potential hits to review</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><span><strong>{{ stats.false_positive }}</strong><small>False positives cleared</small></span></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">!</span><span><strong>{{ stats.escalated }}</strong><small>Confirmed / escalated</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">≡</span><span><strong>{{ stats.watchlist_size }}</strong><small>Fictional watchlist entries</small></span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Sanctions · PEP · adverse media — fictional lab list</p>
+      <h2>Potential hits need disambiguation</h2>
+      <p class="muted">A similar name is not a match. Compare birth year and country, then record a rationale.</p>
+    </div>
+    {% if can('screening:decide') %}
+    <form method="post" action="/screening/run">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Re-run screening</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <form class="filter-form screening-filter" method="get" action="/screening">
+    <div><label for="q">Ad-hoc name check</label>
+      <input id="q" name="q" value="{{ adhoc_name }}" placeholder="Try: Viktor Petrov, Maria Silva, Asia Trading"></div>
+    <div><label for="type">Entry type</label>
+      <select id="type" name="type">
+        <option value="">All types</option>
+        <option value="sanctions" {{ 'selected' if selected_type == 'sanctions' else '' }}>Sanctions</option>
+        <option value="pep" {{ 'selected' if selected_type == 'pep' else '' }}>PEP</option>
+        <option value="adverse_media" {{ 'selected' if selected_type == 'adverse_media' else '' }}>Adverse media</option>
+      </select></div>
+    <div><label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for status in ['potential', 'false_positive', 'confirmed', 'escalated'] %}
+        <option value="{{ status }}" {{ 'selected' if selected_status == status else '' }}>{{ status.replace('_', ' ').title() }}</option>
+        {% endfor %}
+      </select></div>
+    <div class="filter-actions"><button type="submit">Search / filter</button><a class="button-link secondary-button" href="/screening">Reset</a></div>
+  </form>
+
+  {% if adhoc_name %}
+  <div class="evidence-box adhoc-box">
+    <strong>Ad-hoc check: “{{ adhoc_name }}”</strong>
+    {% if adhoc_results %}
+      {% for result in adhoc_results %}
+      <p>
+        <span class="badge {{ 'high' if result.entry.entry_type == 'sanctions' else 'medium' if result.entry.entry_type == 'pep' else 'status' }}">{{ result.entry.entry_type.replace('_', ' ') }}</span>
+        <strong>{{ result.entry.full_name }}</strong> ({{ result.entry.country }}{% if result.entry.birth_year %}, born {{ result.entry.birth_year }}{% endif %})
+        — name score {{ result.name_score }}%, confidence {{ result.confidence_score }}.
+        <span class="muted">{{ result.reasons | join('; ') }}.</span>
+      </p>
+      {% endfor %}
+    {% else %}
+      <p>No fictional watchlist entry scored 60% or above for that name.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if hits %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Subject</th><th>Watchlist entry</th><th>Type</th><th>Name score</th><th>Confidence</th><th>Why it hit</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for hit in hits %}
+        <tr>
+          <td>
+            {% if hit.customer_id %}<a href="/customers/{{ hit.customer_id }}">{{ hit.subject_name }}</a>{% else %}{{ hit.subject_name }}{% endif %}
+            <small class="cell-note">{{ hit.subject_type }}</small>
+          </td>
+          <td>{{ hit.watchlist_name }}<small class="cell-note">{{ hit.entry_country }}{% if hit.entry_birth_year %} · born {{ hit.entry_birth_year }}{% endif %} · matched “{{ hit.matched_name }}”</small></td>
+          <td><span class="badge {{ 'high' if hit.entry_type == 'sanctions' else 'medium' if hit.entry_type == 'pep' else 'status' }}">{{ hit.entry_type.replace('_', ' ') }}</span></td>
+          <td>{{ hit.name_score }}%</td>
+          <td><div class="score-cell"><span>{{ hit.confidence_score }}</span><span class="score-track"><span class="score-fill {{ 'high' if hit.confidence_score >= 85 else 'medium' if hit.confidence_score >= 65 else 'low' }}" style="width: {{ hit.confidence_score }}%"></span></span></div></td>
+          <td class="reason-cell">{{ hit.match_reasons }}</td>
+          <td><span class="badge status">{{ hit.status.replace('_', ' ') }}</span></td>
+          <td><a class="open-link" href="/screening/hits/{{ hit.id }}" aria-label="Review screening hit {{ hit.id }}">→</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No hits match those filters.</strong><p>Reset the filters or re-run screening.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

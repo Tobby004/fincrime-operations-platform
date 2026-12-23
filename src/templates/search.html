@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Search · Financial Crime Alert Triage Lab{% endblock %}
+{% block heading %}Global search{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Educational lab</p>
+      <h2>Results for “{{ query_text }}”</h2>
+      <p class="muted">Search across fictional customers, alerts, and counterparties.</p>
+    </div>
+  </div>
+
+  {% if not query_text %}
+    <div class="empty-state"><strong>Type a search term above.</strong><p>Try a customer name, rule, alert ID, or counterparty.</p></div>
+  {% elif not customers and not alerts and not counterparties %}
+    <div class="empty-state"><strong>No results found.</strong><p>Try a shorter name or a different counterparty.</p></div>
+  {% endif %}
+
+  {% if customers %}
+  <h3>Customers</h3>
+  <div class="priority-list">
+    {% for customer in customers %}
+    <a class="priority-item" href="/customers/{{ customer.id }}">
+      <span class="avatar">{{ customer.full_name.split()[0][0] }}{{ customer.full_name.split()[-1][0] }}</span>
+      <span class="priority-main"><strong>{{ customer.full_name }}</strong><small>{{ customer.occupation }} · {{ customer.alert_count }} alert(s)</small></span>
+      <span>→</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if alerts %}
+  <h3 class="section-title">Alerts</h3>
+  <div class="priority-list">
+    {% for alert in alerts %}
+    <a class="priority-item" href="/alerts/{{ alert.id }}">
+      <span class="alert-id">#{{ alert.id }}</span>
+      <span class="priority-main"><strong>{{ alert.full_name }}</strong><small>{{ alert.rule_name }} · {{ alert.sla_label }}</small></span>
+      <span class="badge {{ alert.severity }}">{{ alert.severity }} · {{ alert.score }}</span>
+      <span class="badge status status-{{ alert.status }}">{{ alert.status.replace('_', ' ') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if counterparties %}
+  <h3 class="section-title">Counterparties</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Counterparty</th><th>Country</th><th>Transactions</th><th>Total amount</th></tr></thead>
+    <tbody>
+      {% for row in counterparties %}
+      <tr><td><strong>{{ row.counterparty_name }}</strong></td><td>{{ row.counterparty_country }}</td><td>{{ row.transaction_count }}</td><td class="amount">{{ row.total_amount | money }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endblock %}

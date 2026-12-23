@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}SAR-style reports · FinCrime Operations Platform{% endblock %}
+{% block heading %}SAR-style reports{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Educational lab only</p>
+      <h2>Fictional SAR-style drafts</h2>
+      <p class="muted">Teaching drafts from fictional cases. Never filed anywhere, never for real reporting.</p>
+    </div>
+  </div>
+  {% if reports %}
+  <div class="priority-list">
+    {% for report in reports %}
+    <a class="priority-item" href="/sar/{{ report.id }}">
+      <span class="avatar">{{ report.full_name.split()[0][0] }}{{ report.full_name.split()[-1][0] }}</span>
+      <span class="priority-main">
+        <strong>{{ report.reference }} · {{ report.full_name }}</strong>
+        <small>Alert #{{ report.alert_id }} · {{ report.rule_name }} · created by {{ report.created_by }}</small>
+      </span>
+      <span class="badge {{ 'low' if report.status == 'approved' else 'medium' }}">{{ report.status.replace('_', ' ') }}</span>
+      <span class="badge {{ report.severity }}">{{ report.severity }} · {{ report.score }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state"><strong>No SAR-style drafts yet.</strong><p>Generate one from an eligible escalated case below.</p></div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact">
+    <div><p class="eyebrow">Eligible cases</p><h2>Escalated / QA-review cases</h2></div>
+  </div>
+  {% if eligible %}
+  <div class="rfi-list">
+    {% for alert in eligible %}
+    <article class="rfi-card">
+      <div class="rfi-main">
+        <p class="eyebrow">Alert #{{ alert.id }} · {{ alert.rule_name }}</p>
+        <h3><a href="/alerts/{{ alert.id }}">{{ alert.full_name }}</a></h3>
+        <p>{{ alert.reason }}</p>
+        <p class="muted">Stage {{ (alert.stage or 'not recorded').replace('_', ' ') }} · QA {{ (alert.qa_status or 'not required').replace('_', ' ') }}</p>
+      </div>
+      <div class="rfi-side">
+        <span class="badge {{ alert.severity }}">{{ alert.severity }} · {{ alert.score }}</span>
+        {% if can('sar:write') %}
+        <form method="post" action="/sar/generate/{{ alert.id }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Generate SAR-style draft</button>
+        </form>
+        {% else %}
+          <p class="muted">L2 or Senior can generate the draft.</p>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No eligible cases yet.</strong>
+      <p>Escalate a case through L1 → L2 → senior QA first, then it appears here.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
