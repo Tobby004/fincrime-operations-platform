@@ -18,6 +18,7 @@ import math
 import os
 import secrets
 import sqlite3
+import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -36,6 +37,8 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from customer_risk import build_customer_360
 from kyc import completeness, ensure_kyc_tables, get_customer_kyc
@@ -62,9 +65,36 @@ from auth import (
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.environ.get("FINCRIME_DB_PATH", BASE_DIR / "data" / "triage.db"))
+_default_db = (
+    "/tmp/fincrime-triage.db" if os.environ.get("VERCEL")
+    else BASE_DIR / "data" / "triage.db"
+)
+DB_PATH = Path(os.environ.get("FINCRIME_DB_PATH", _default_db))
 
-app = Flask(__name__)
+
+def _bootstrap_demo_database():
+    """Build the fictional demo DB on serverless cold start."""
+    if DB_PATH.exists():
+        return
+    import init_db
+
+    init_db.main(DB_PATH)
+    connection = sqlite3.connect(str(DB_PATH))
+    connection.row_factory = sqlite3.Row
+    try:
+        run_detection(connection)
+    finally:
+        connection.close()
+
+
+if os.environ.get("VERCEL"):
+    _bootstrap_demo_database()
+
+app = Flask(
+    __name__,
+    template_folder=str(Path(__file__).resolve().parent / "templates"),
+    static_folder=str(Path(__file__).resolve().parent / "static"),
+)
 # Set SECRET_KEY in the hosting environment. The fallback is for local demo use.
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
