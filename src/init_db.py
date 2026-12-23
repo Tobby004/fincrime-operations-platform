@@ -190,10 +190,11 @@ CUSTOMERS.extend(_generated_customers)
 TRANSACTIONS.extend(_generated_transactions)
 
 
-def main():
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+def main(db_path=None):
+    db_path = Path(db_path) if db_path else DB_PATH
+    db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(str(DB_PATH))
+    connection = sqlite3.connect(str(db_path))
     try:
         cursor = connection.cursor()
         cursor.execute("PRAGMA foreign_keys = ON")

@@ -62,7 +62,7 @@ from auth import (
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "data" / "triage.db"
+DB_PATH = Path(os.environ.get("FINCRIME_DB_PATH", BASE_DIR / "data" / "triage.db"))
 
 app = Flask(__name__)
 # Set SECRET_KEY in the hosting environment. The fallback is for local demo use.
