@@ -1,10 +1,22 @@
-# Local database and backups - rebuild with src/reset_demo_data.py
+# Local database and backups - rebuild with src/init_db.py
 data/*.db
+*.db
 
 # Python
 __pycache__/
 *.pyc
 .venv/
 
-# macOS
+# Environment and secrets
+.env
+
+# macOS / editors
 .DS_Store
+.vscode/
+
+# Release packages
+*.zip
+
+# Editor history
+.history/
+.lh/
