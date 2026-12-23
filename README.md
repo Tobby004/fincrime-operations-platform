@@ -53,6 +53,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 python src/init_db.py
 python src/detect_alerts.py
+export FINCRIME_API_KEY="choose-a-local-lab-key"
 python src/app.py
 ```
 
@@ -83,7 +84,7 @@ CI runs the same suite on every push (`.github/workflows/ci.yml`).
 
 ```bash
 curl -X POST http://127.0.0.1:5001/api/transactions \
-  -H "X-API-Key: lab-demo-key-change-me" \
+  -H "X-API-Key: <your-lab-api-key>" \
   -H "Content-Type: application/json" \
   -d '{"external_id":"bank-txn-1001","customer_id":2,
        "txn_date":"2026-12-21","direction":"credit",

@@ -151,11 +151,11 @@ ROLES = {
 
 DEMO_USERS = [
     # username, display_name, role, demo password (fictional, local lab only)
-    ("alex.morgan", "Alex Morgan", "l1_analyst", "Demo-L1-2026!"),
-    ("priya.shah", "Priya Shah", "l2_investigator", "Demo-L2-2026!"),
-    ("sam.okafor", "Sam Okafor", "senior_qa", "Demo-QA-2026!"),
-    ("maria.garcia", "Maria Garcia", "operations_manager", "Demo-Mgr-2026!"),
-    ("james.wilson", "James Wilson", "auditor", "Demo-Audit-2026!"),
+    ("alex.morgan", "Alex Morgan", "l1_analyst", "Demo-L1-2026!"),  # ggignore - public fictional teaching credential
+    ("priya.shah", "Priya Shah", "l2_investigator", "Demo-L2-2026!"),  # ggignore - public fictional teaching credential
+    ("sam.okafor", "Sam Okafor", "senior_qa", "Demo-QA-2026!"),  # ggignore - public fictional teaching credential
+    ("maria.garcia", "Maria Garcia", "operations_manager", "Demo-Mgr-2026!"),  # ggignore - public fictional teaching credential
+    ("james.wilson", "James Wilson", "auditor", "Demo-Audit-2026!"),  # ggignore - public fictional teaching credential
 ]
 
 

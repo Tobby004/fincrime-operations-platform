@@ -66,7 +66,7 @@ DB_PATH = BASE_DIR / "data" / "triage.db"
 
 app = Flask(__name__)
 # Set SECRET_KEY in the hosting environment. The fallback is for local demo use.
-app.secret_key = os.environ.get("SECRET_KEY", "local-demo-only-change-me")
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -2004,7 +2004,7 @@ def analytics_page():
 
 
 def _api_authorised():
-    expected = os.environ.get("FINCRIME_API_KEY", "lab-demo-key-change-me")
+    expected = os.environ.get("FINCRIME_API_KEY", "")
     supplied = request.headers.get("X-API-Key", "")
     return secrets.compare_digest(expected, supplied)
 

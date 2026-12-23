@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import os
 import sqlite3
 import sys
 import tempfile
@@ -13,7 +14,8 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 import app as app_module  # noqa: E402
 
-API_KEY = {"X-API-Key": "lab-demo-key-change-me"}
+os.environ["FINCRIME_API_KEY"] = "test-only-lab-key"  # ggignore
+API_KEY = {"X-API-Key": "test-only-lab-key"}
 PAYLOAD = {
     "external_id": "test-txn-001",
     "customer_id": 2,

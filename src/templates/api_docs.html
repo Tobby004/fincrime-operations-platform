@@ -46,7 +46,7 @@
   <section class="panel">
     <div class="panel-heading compact"><div><p class="eyebrow">Developer view</p><h2>API contract</h2></div></div>
     <pre class="code-block">POST /api/transactions
-X-API-Key: lab-demo-key-change-me
+X-API-Key: <your-lab-api-key>
 Content-Type: application/json
 
 {
@@ -60,7 +60,7 @@ Content-Type: application/json
   "channel": "cash"
 }</pre>
     <pre class="code-block">curl -X POST http://127.0.0.1:5001/api/transactions \
-  -H "X-API-Key: lab-demo-key-change-me" \
+  -H "X-API-Key: <your-lab-api-key>" \
   -H "Content-Type: application/json" \
   -d '{"external_id":"bank-txn-1001","customer_id":2,
        "txn_date":"2026-12-21","direction":"credit",
