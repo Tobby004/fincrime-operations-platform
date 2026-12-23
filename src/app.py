@@ -73,18 +73,37 @@ DB_PATH = Path(os.environ.get("FINCRIME_DB_PATH", _default_db))
 
 
 def _bootstrap_demo_database():
-    """Build the fictional demo DB on serverless cold start."""
+    """Build the fictional demo DB atomically on serverless cold start."""
     if DB_PATH.exists():
-        return
+        try:
+            check = sqlite3.connect(str(DB_PATH), timeout=30)
+            count = check.execute("SELECT COUNT(*) FROM customers").fetchone()[0]
+            check.close()
+            if count:
+                return
+        except sqlite3.Error:
+            pass
     import init_db
+    import tempfile
 
-    init_db.main(DB_PATH)
-    connection = sqlite3.connect(str(DB_PATH))
-    connection.row_factory = sqlite3.Row
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(
+        prefix="fincrime-", suffix=".db", dir=str(DB_PATH.parent)
+    )
+    os.close(fd)
+    temp_path = Path(temp_name)
     try:
-        run_detection(connection)
+        init_db.main(temp_path)
+        connection = sqlite3.connect(str(temp_path), timeout=30)
+        connection.row_factory = sqlite3.Row
+        try:
+            run_detection(connection)
+        finally:
+            connection.close()
+        os.replace(str(temp_path), str(DB_PATH))
     finally:
-        connection.close()
+        if temp_path.exists():
+            temp_path.unlink()
 
 
 if os.environ.get("VERCEL"):
@@ -110,7 +129,7 @@ def get_db():
             "Database not found. Run python3 src/init_db.py, "
             "then python3 src/detect_alerts.py"
         )
-    connection = sqlite3.connect(str(DB_PATH))
+    connection = sqlite3.connect(str(DB_PATH), timeout=30)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     ensure_case_tables(connection)
