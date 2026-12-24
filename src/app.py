@@ -19,6 +19,7 @@ import os
 import secrets
 import sqlite3
 import sys
+import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -115,6 +116,7 @@ app = Flask(
     static_folder=str(Path(__file__).resolve().parent / "static"),
 )
 # Set SECRET_KEY in the hosting environment. The fallback is for local demo use.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -132,15 +134,34 @@ def get_db():
     connection = sqlite3.connect(str(DB_PATH), timeout=30)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    ensure_case_tables(connection)
-    ensure_auth_tables(connection)
-    ensure_kyc_tables(connection)
-    ensure_screening_tables(connection)
-    ensure_case_tables(connection)
-    ensure_sar_tables(connection)
-    ensure_rule_tables(connection)
-    ensure_ingestion_tables(connection)
+    _ensure_schema_once(connection)
     return connection
+
+
+_initialized_db_paths = set()
+_schema_lock = threading.Lock()
+
+
+def _ensure_schema_once(connection):
+    """Seed/check schema once per database per process, not per request.
+
+    Screening and KYC seeding scan every customer; running them on every
+    page load made the hosted demo sluggish.
+    """
+    key = str(Path(DB_PATH).resolve())
+    if key in _initialized_db_paths:
+        return
+    with _schema_lock:
+        if key in _initialized_db_paths:
+            return
+        ensure_case_tables(connection)
+        ensure_auth_tables(connection)
+        ensure_kyc_tables(connection)
+        ensure_screening_tables(connection)
+        ensure_sar_tables(connection)
+        ensure_rule_tables(connection)
+        ensure_ingestion_tables(connection)
+        _initialized_db_paths.add(key)
 
 
 def ensure_case_tables(connection):
