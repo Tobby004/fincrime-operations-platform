@@ -2150,9 +2150,12 @@ def api_docs():
         recent = connection.execute(
             "SELECT * FROM api_ingestions ORDER BY id DESC LIMIT 10"
         ).fetchall()
+        customers = connection.execute(
+            "SELECT id, full_name FROM customers ORDER BY full_name"
+        ).fetchall()
     finally:
         connection.close()
-    return render_template("api_docs.html", result=result, recent=recent)
+    return render_template("api_docs.html", result=result, recent=recent, customers=customers)
 
 
 
