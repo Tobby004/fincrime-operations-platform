@@ -154,6 +154,7 @@ def _ensure_schema_once(connection):
     with _schema_lock:
         if key in _initialized_db_paths:
             return
+        ensure_note_tables(connection)
         ensure_case_tables(connection)
         ensure_auth_tables(connection)
         ensure_kyc_tables(connection)
@@ -164,7 +165,7 @@ def _ensure_schema_once(connection):
         _initialized_db_paths.add(key)
 
 
-def ensure_case_tables(connection):
+def ensure_note_tables(connection):
     """Create notes/audit tables if the CLI stage was not run yet."""
     connection.execute(
         """
