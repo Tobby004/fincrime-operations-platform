@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Transaction explorer · FinCrime Operations Platform{% endblock %}
+{% block heading %}Transaction explorer{% endblock %}
+{% block content %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-blue"><span class="kpi-icon">≡</span><span><strong>{{ result.summary.total }}</strong><small>Transactions matching</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">↓</span><span><strong>€{{ '{:,.0f}'.format(result.summary.credit_total) }}</strong><small>Credits in ({{ result.summary.credits }})</small></span></article>
+  <article class="kpi-card accent-red"><span class="kpi-icon">↑</span><span><strong>€{{ '{:,.0f}'.format(result.summary.debit_total) }}</strong><small>Debits out ({{ result.summary.debits }})</small></span></article>
+  <article class="kpi-card accent-amber"><span class="kpi-icon">€</span><span><strong>{{ result.summary.cash_count }}</strong><small>Cash transactions</small></span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Fictional transaction data</p>
+    <h2>Search and filter</h2>
+    <p class="muted">Totals above always match your filters. Click a customer for their 360 view, or the alert count for their open alerts.</p>
+  </div></div>
+  <form method="get" action="/transactions" class="filter-grid">
+    <label>Search customer, counterparty, description
+      <input name="q" value="{{ args.get('q', '') }}" placeholder="e.g. Maria, Cash deposit, salary">
+    </label>
+    <label>Customer
+      <select name="customer">
+        <option value="">All customers</option>
+        {% for customer in customers %}
+        <option value="{{ customer.id }}" {% if args.get('customer') == customer.id|string %}selected{% endif %}>#{{ customer.id }} — {{ customer.full_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Direction
+      <select name="direction">
+        <option value="">Credit + debit</option>
+        <option value="credit" {% if args.get('direction') == 'credit' %}selected{% endif %}>Credit in</option>
+        <option value="debit" {% if args.get('direction') == 'debit' %}selected{% endif %}>Debit out</option>
+      </select>
+    </label>
+    <label>Channel
+      <select name="channel">
+        <option value="">All channels</option>
+        <option value="bank_transfer" {% if args.get('channel') == 'bank_transfer' %}selected{% endif %}>Bank transfer</option>
+        <option value="card" {% if args.get('channel') == 'card' %}selected{% endif %}>Card</option>
+        <option value="cash" {% if args.get('channel') == 'cash' %}selected{% endif %}>Cash</option>
+      </select>
+    </label>
+    <label>Counterparty country
+      <input name="country" value="{{ args.get('country', '') }}" maxlength="2" placeholder="LT">
+    </label>
+    <label>Min amount €
+      <input name="min_amount" type="number" min="0" step="any" value="{{ args.get('min_amount', '') }}">
+    </label>
+    <label>Max amount €
+      <input name="max_amount" type="number" min="0" step="any" value="{{ args.get('max_amount', '') }}">
+    </label>
+    <label>Date from
+      <input name="date_from" type="date" value="{{ args.get('date_from', '') }}">
+    </label>
+    <label>Date to
+      <input name="date_to" type="date" value="{{ args.get('date_to', '') }}">
+    </label>
+    <label>Sort
+      <select name="sort">
+        <option value="date_desc" {% if result.sort == 'date_desc' %}selected{% endif %}>Newest first</option>
+        <option value="date_asc" {% if result.sort == 'date_asc' %}selected{% endif %}>Oldest first</option>
+        <option value="amount_desc" {% if result.sort == 'amount_desc' %}selected{% endif %}>Largest amount</option>
+        <option value="amount_asc" {% if result.sort == 'amount_asc' %}selected{% endif %}>Smallest amount</option>
+      </select>
+    </label>
+    <label class="check-label">
+      <input type="checkbox" name="high_risk" value="1" {% if args.get('high_risk') == '1' %}checked{% endif %}>
+      High-risk countries only
+    </label>
+    <div class="filter-actions">
+      <button class="button primary" type="submit">Apply filters</button>
+      <a class="button" href="/transactions">Clear</a>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Results · page {{ result.page }} of {{ result.pages }}</p>
+    <h2>Transactions</h2>
+  </div></div>
+  {% if result.rows %}
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Date</th><th>Customer</th><th>Direction</th><th>Amount</th>
+      <th>Counterparty</th><th>Country</th><th>Channel</th><th>Description</th><th>Open alerts</th>
+    </tr></thead>
+    <tbody>
+    {% for row in result.rows %}
+      <tr>
+        <td>{{ row.txn_date }}</td>
+        <td><a href="/customers/{{ row.customer_id }}">{{ row.full_name }}</a></td>
+        <td><span class="badge {% if row.direction == 'credit' %}low{% else %}medium{% endif %}">{{ row.direction }}</span></td>
+        <td><strong>€{{ '{:,.2f}'.format(row.amount_eur) }}</strong></td>
+        <td>{{ row.counterparty_name }}</td>
+        <td>{{ row.counterparty_country }}{% if row.high_risk %} <span class="badge high">High-risk</span>{% endif %}</td>
+        <td>{{ row.channel.replace('_', ' ') }}</td>
+        <td>{{ row.description }}</td>
+        <td>{% if row.open_alerts %}<a href="/alerts?q={{ row.full_name|urlencode }}">{{ row.open_alerts }}</a>{% else %}0{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <nav class="pagination">
+    {% if result.page > 1 %}
+    <a class="button" href="/transactions?{{ query }}&page={{ result.page - 1 }}">← Previous</a>
+    {% endif %}
+    <span class="muted">Page {{ result.page }} of {{ result.pages }}</span>
+    {% if result.page < result.pages %}
+    <a class="button" href="/transactions?{{ query }}&page={{ result.page + 1 }}">Next →</a>
+    {% endif %}
+  </nav>
+  {% else %}
+  <p class="muted">No transactions match those filters. Try widening the amount or date range.</p>
+  {% endif %}
+</section>
+{% endblock %}

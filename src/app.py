@@ -51,6 +51,7 @@ from sar import REPORT_FIELDS, ensure_sar_tables, generate_draft, render_case_pa
 from rule_studio import RULES as STUDIO_RULES, ensure_rule_tables, run_backtest, save_version
 from analytics import build_analytics
 from ingestion import ensure_ingestion_tables, ingest_transaction
+from transactions import explore_transactions
 from qa_sampling import (
     VERDICTS as QA_VERDICTS,
     decided_alerts,
@@ -702,6 +703,28 @@ def global_search():
         customers=customers,
         alerts=alerts,
         counterparties=counterparties,
+    )
+
+
+
+@app.route("/transactions")
+@require_permission("customers:view")
+def transactions():
+    connection = get_db()
+    try:
+        result = explore_transactions(connection, request.args)
+        customers = connection.execute(
+            "SELECT id, full_name FROM customers ORDER BY full_name"
+        ).fetchall()
+    finally:
+        connection.close()
+    query = "&".join(
+        "{}={}".format(key, value)
+        for key, value in request.args.items() if key != "page"
+    )
+    return render_template(
+        "transactions.html", result=result, customers=customers,
+        args=request.args, query=query,
     )
 
 
