@@ -843,3 +843,11 @@ input:focus,select:focus,textarea:focus{border-color:#175cd3;box-shadow:0 0 0 3p
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hero-panel{flex-direction:column;align-items:flex-start}
 }
+
+/* UI pass 2 — real icons, compact ops strip */
+.nav-icon svg{width:17px;height:17px;display:block}
+.ops-grid{gap:12px}
+.ops-grid a{padding:15px 18px;border-radius:12px;box-shadow:var(--shadow)}
+.ops-grid strong{font-size:24px}
+.badge{text-transform:none}
+.priority-list .badge,.alert-row .badge{white-space:nowrap}
