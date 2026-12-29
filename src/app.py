@@ -52,6 +52,9 @@ from rule_studio import RULES as STUDIO_RULES, ensure_rule_tables, run_backtest,
 from analytics import build_analytics
 from ingestion import ensure_ingestion_tables, ingest_transaction
 from transactions import explore_transactions
+from notifications import (
+    ensure_notification_tables, notify, smart_assign, unread_count, workload,
+)
 from qa_sampling import (
     VERDICTS as QA_VERDICTS,
     decided_alerts,
@@ -178,6 +181,7 @@ def _ensure_schema_once(connection):
         ensure_rule_tables(connection)
         ensure_ingestion_tables(connection)
         ensure_qa_sampling_tables(connection)
+        ensure_notification_tables(connection)
         _initialized_db_paths.add(key)
 
 
@@ -278,7 +282,18 @@ def csrf_token():
 @app.context_processor
 def inject_current_analyst():
     user = current_user()
+    unread = 0
+    if user:
+        try:
+            conn = get_db()
+            try:
+                unread = unread_count(conn, user["username"])
+            finally:
+                conn.close()
+        except Exception:
+            unread = 0
     return {
+        "unread_notifications": unread,
         "current_analyst": user,
         "current_user": user,
         "csrf_token": csrf_token,
@@ -636,6 +651,11 @@ def bulk_assign_alerts():
                 ),
             )
             assigned += 1
+        if assigned and analyst != current_user()["username"]:
+            notify(connection, analyst, "assignment",
+                   "{} alert(s) assigned to you".format(assigned),
+                   "Bulk assigned by {}.".format(current_user()["username"]),
+                   "/alerts?view=my_queue")
         connection.commit()
     finally:
         connection.close()
@@ -1913,6 +1933,10 @@ def qa_sampling_review(sample_id):
             (verdict, scores[0], scores[1], scores[2], feedback,
              user["username"], sample_id),
         )
+        notify(connection, sample["analyst"], "qa_feedback",
+               "QA feedback on alert #{}".format(sample["alert_id"]),
+               "Verdict: {}. {}".format(verdict.replace("_", " "), feedback),
+               "/qa-sampling")
         add_audit(connection, sample["alert_id"], user["username"],
                   "QA_SAMPLE_REVIEWED",
                   "{} for {}: {}".format(verdict, sample["analyst"], feedback))
@@ -1943,6 +1967,90 @@ def qa_sampling_acknowledge(sample_id):
     finally:
         connection.close()
     return redirect(url_for("qa_sampling"))
+
+
+
+@app.route("/notifications")
+@require_permission("dashboard:view")
+def notifications():
+    connection = get_db()
+    try:
+        user = current_user()
+        rows = connection.execute(
+            "SELECT * FROM notifications WHERE username = ? ORDER BY id DESC LIMIT 50",
+            (user["username"],),
+        ).fetchall()
+        unread = unread_count(connection, user["username"])
+        unassigned = connection.execute(
+            "SELECT COUNT(*) FROM alerts WHERE status IN ('new', 'in_review') "
+            "AND assigned_to IS NULL"
+        ).fetchone()[0]
+        loads = workload(connection)
+    finally:
+        connection.close()
+    return render_template(
+        "notifications.html", rows=rows, unread=unread,
+        unassigned=unassigned, loads=loads,
+    )
+
+
+@app.route("/notifications/<int:notification_id>/read", methods=["POST"])
+@require_permission("dashboard:view")
+def notification_read(notification_id):
+    connection = get_db()
+    try:
+        connection.execute(
+            "UPDATE notifications SET read_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND username = ?",
+            (notification_id, current_user()["username"]),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return redirect(url_for("notifications"))
+
+
+@app.route("/notifications/read-all", methods=["POST"])
+@require_permission("dashboard:view")
+def notifications_read_all():
+    connection = get_db()
+    try:
+        connection.execute(
+            "UPDATE notifications SET read_at = CURRENT_TIMESTAMP "
+            "WHERE username = ? AND read_at IS NULL",
+            (current_user()["username"],),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    flash("All notifications marked read.", "success")
+    return redirect(url_for("notifications"))
+
+
+@app.route("/notifications/smart-assign", methods=["POST"])
+@require_permission("case:bulk_assign")
+def notifications_smart_assign():
+    try:
+        batch = int(request.form.get("batch", "25"))
+    except ValueError:
+        batch = 25
+    batch = max(1, min(500, batch))
+    connection = get_db()
+    try:
+        total, per_analyst = smart_assign(
+            connection, current_user()["username"], batch)
+    finally:
+        connection.close()
+    if total:
+        summary = ", ".join(
+            "{}: {}".format(name, count)
+            for name, count in per_analyst.items() if count
+        )
+        flash("Smart assignment complete: {} alert(s) distributed ({}).".format(
+            total, summary), "success")
+    else:
+        flash("No unassigned open alerts to distribute.", "error")
+    return redirect(url_for("notifications"))
 
 
 @app.route("/sar")

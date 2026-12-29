@@ -5,6 +5,7 @@ only for learning and portfolio demonstration.
 """
 
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 
@@ -257,6 +258,18 @@ def main(db_path=None):
             TRANSACTIONS,
         )
 
+
+        # Anchor fictional transaction dates so the newest is yesterday.
+        # Done at seed time, before detection, so alert evidence dates and
+        # transaction dates always agree.
+        newest = cursor.execute("SELECT MAX(txn_date) FROM transactions").fetchone()[0]
+        if newest:
+            shift = (date.today() - timedelta(days=1) - date.fromisoformat(newest)).days
+            if shift > 0:
+                cursor.execute(
+                    "UPDATE transactions SET txn_date = date(txn_date, ?)",
+                    ("+{} days".format(shift),),
+                )
         connection.commit()
 
         customer_count = cursor.execute(

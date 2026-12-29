@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Notifications · FinCrime Operations Platform{% endblock %}
+{% block heading %}Notifications{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-amber"><span class="kpi-icon">!</span><span><strong>{{ unread }}</strong><small>Unread notifications</small></span></article>
+  <article class="kpi-card accent-blue"><span class="kpi-icon">≡</span><span><strong>{{ unassigned }}</strong><small>Unassigned open alerts</small></span></article>
+  {% for name, count in loads.items() %}
+  <article class="kpi-card accent-green"><span class="kpi-icon">{{ count }}</span><span><strong>{{ name }}</strong><small>Open alerts assigned</small></span></article>
+  {% endfor %}
+</section>
+
+{% if can('case:bulk_assign') %}
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Workload management</p>
+    <h2>Smart assignment</h2>
+    <p class="muted">Distributes unassigned alerts by severity routing — high severity to Priya/Sam, medium and low to Alex/Priya — always picking the lightest current workload. Each analyst gets one summary notification.</p>
+  </div></div>
+  <form method="post" action="/notifications/smart-assign" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Batch size
+      <select name="batch">
+        <option value="10">Next 10 alerts</option>
+        <option value="25" selected>Next 25 alerts</option>
+        <option value="50">Next 50 alerts</option>
+        <option value="500">All unassigned</option>
+      </select>
+    </label>
+    <button class="button primary" type="submit">Run smart assignment</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Inbox</p>
+      <h2>Your notifications</h2>
+    </div>
+    {% if unread %}
+    <form method="post" action="/notifications/read-all">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button" type="submit">Mark all read</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if rows %}
+  <div class="rfi-list">
+    {% for row in rows %}
+    <article class="rfi-card {% if not row.read_at %}unread-card{% endif %}">
+      <div class="rfi-main">
+        <p class="eyebrow">{{ row.kind.replace('_', ' ') }} · {{ row.created_at }}</p>
+        <h3>{% if row.link %}<a href="{{ row.link }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</h3>
+        <p>{{ row.body }}</p>
+        {% if not row.read_at %}
+        <form method="post" action="/notifications/{{ row.id }}/read">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button" type="submit">Mark read</button>
+        </form>
+        {% endif %}
+      </div>
+      <div class="rfi-side">
+        <span class="badge {% if row.read_at %}status{% else %}medium{% endif %}">{{ 'Read' if row.read_at else 'Unread' }}</span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Nothing here yet. Assignments and QA outcomes will appear in this inbox.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -90,7 +90,11 @@
           API ingestion
         </a>
         {% endif %}
-        <a class="nav-link {% if request.path.startswith('/reports') %}active{% endif %}" href="/reports">
+                <a class="nav-link {% if request.path.startswith('/notifications') %}active{% endif %}" href="/notifications">
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+          Notifications{% if unread_notifications %} <span class="nav-badge">{{ unread_notifications }}</span>{% endif %}
+        </a>
+<a class="nav-link {% if request.path.startswith('/reports') %}active{% endif %}" href="/reports">
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V8l7-5 7 5v12"/><path d="M9 20v-6h6v6"/></svg></span>
           Reports
         </a>
@@ -128,6 +132,10 @@
           <input id="global-q" name="q" placeholder="Search customer, alert, counterparty…  ( / )">
           <button type="submit">Search</button>
         </form>
+        <a class="bell-link" href="/notifications" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          {% if unread_notifications %}<span class="bell-badge">{{ unread_notifications }}</span>{% endif %}
+        </a>
         <span class="environment-pill"><span class="live-dot"></span> Educational lab</span>
         <form class="topbar-logout" method="post" action="/logout">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
