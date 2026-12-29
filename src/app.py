@@ -52,6 +52,7 @@ from rule_studio import RULES as STUDIO_RULES, ensure_rule_tables, run_backtest,
 from analytics import build_analytics
 from ingestion import ensure_ingestion_tables, ingest_transaction
 from transactions import explore_transactions
+from timeline import customer_timeline
 from notifications import (
     ensure_notification_tables, notify, smart_assign, unread_count, workload,
 )
@@ -827,6 +828,7 @@ def customer_detail(customer_id):
             """,
             (customer_id,),
         ).fetchall()
+        timeline = customer_timeline(connection, customer_id)
         kyc = get_customer_kyc(connection, customer_id)
         screening_hits = get_customer_screening(connection, customer_id)
     finally:
@@ -840,6 +842,7 @@ def customer_detail(customer_id):
         customer360=build_customer_360(customer, transactions, alerts),
         kyc=kyc,
         screening_hits=screening_hits,
+        timeline=timeline,
     )
 
 

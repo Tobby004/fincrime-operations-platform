@@ -1,6 +1,49 @@
 {% extends "base.html" %}
 
-{% block title %}{{ customer.full_name }} · Customer 360{% endblock %}
+{% block title %}{{ customer.full_name }} · Customer 360
+<section class="panel" id="timeline">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Case timeline · {{ timeline|length }} events</p>
+    <h2>The whole story, in order</h2>
+    <p class="muted">Alerts, large transactions, KYC, RFIs, screening, notes, decisions, QA and SAR events merged chronologically, newest first.</p>
+  </div></div>
+  <div class="timeline-filters">
+    <button type="button" class="button timeline-filter active" data-kind="all">All</button>
+    {% for kind in ['alert','transaction','kyc','rfi','screening','audit','note','qa','sar'] %}
+    <button type="button" class="button timeline-filter" data-kind="{{ kind }}">{{ kind|capitalize }}</button>
+    {% endfor %}
+  </div>
+  <ol class="timeline">
+    {% for event in timeline %}
+    <li class="timeline-item" data-kind="{{ event.kind }}">
+      <span class="timeline-dot dot-{{ event.kind }}"></span>
+      <div class="timeline-body">
+        <p class="eyebrow">{{ event.when }} · {{ event.kind }}</p>
+        <h3>{% if event.link %}<a href="{{ event.link }}">{{ event.title }}</a>{% else %}{{ event.title }}{% endif %}</h3>
+        {% if event.detail %}<p class="muted">{{ event.detail }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="muted timeline-empty" hidden>No events of this type for this customer.</p>
+</section>
+<script>
+document.querySelectorAll('.timeline-filter').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('.timeline-filter').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    var kind = btn.dataset.kind, visible = 0;
+    document.querySelectorAll('.timeline-item').forEach(function (item) {
+      var show = kind === 'all' || item.dataset.kind === kind;
+      item.hidden = !show;
+      if (show) visible++;
+    });
+    document.querySelector('.timeline-empty').hidden = visible > 0;
+  });
+});
+</script>
+{% endblock %}
+
 {% block heading %}Customer 360{% endblock %}
 
 {% block content %}

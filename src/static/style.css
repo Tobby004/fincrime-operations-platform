@@ -875,3 +875,15 @@ input:focus,select:focus,textarea:focus{border-color:#175cd3;box-shadow:0 0 0 3p
 .bell-badge{position:absolute;top:-6px;right:-6px;background:#d92d20;color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 6px}
 .nav-badge{background:#d92d20;color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:auto}
 .unread-card{border-left:3px solid var(--blue)}
+
+/* Case timeline */
+.timeline-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.timeline-filter.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.timeline{list-style:none;margin:0;padding:0 0 0 8px;border-left:2px solid var(--line)}
+.timeline-item{position:relative;padding:0 0 18px 24px}
+.timeline-dot{position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:#98a2b3;border:2px solid #fff}
+.dot-alert{background:#d92d20}.dot-transaction{background:#175cd3}.dot-kyc{background:#12b76a}
+.dot-rfi{background:#f79009}.dot-screening{background:#6941c6}.dot-sar{background:#101828}
+.dot-qa{background:#0e9384}.dot-note{background:#667085}.dot-audit{background:#b54708}.dot-account{background:#98a2b3}
+.timeline-body h3{margin:2px 0 4px;font-size:15px}
+.timeline-body p{margin:0}
