@@ -255,7 +255,7 @@
     <div class="rfi-create-grid">
       <div><label for="rfi-priority">Priority</label>
         <select id="rfi-priority" name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
-      <div><label for="rfi-due">Due date</label><input id="rfi-due" name="due_date" type="date" value="2026-12-27" required></div>
+      <div><label for="rfi-due">Due date</label><input id="rfi-due" name="due_date" type="date" value="{{ due_iso }}" required></div>
     </div>
     <button type="submit">Create RFI</button>
   </form>

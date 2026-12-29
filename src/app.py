@@ -117,6 +117,12 @@ app = Flask(
 )
 # Set SECRET_KEY in the hosting environment. The fallback is for local demo use.
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400
+@app.context_processor
+def _today_context():
+    return {"today_iso": date.today().isoformat(),
+            "due_iso": (date.today() + timedelta(days=7)).isoformat()}
+
+
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -201,7 +207,7 @@ def money(value):
 
 
 SLA_DAYS = {"high": 3, "medium": 7, "low": 14}
-DEMO_TODAY = date(2026, 12, 20)
+DEMO_TODAY = date.today()  # demo dates anchor to today
 
 
 def enrich_alert(row):
@@ -883,7 +889,7 @@ def update_kyc_document(customer_id, document_id):
             (
                 status,
                 user["username"] if status == "verified" else None,
-                "2026-12-20" if status == "verified" else None,
+                date.today().isoformat() if status == "verified" else None,
                 document_id,
             ),
         )
@@ -940,7 +946,7 @@ def create_rfi(customer_id):
     subject = clean_required(request.form.get("subject"), "RFI subject", 5)
     question = clean_required(request.form.get("question"), "RFI question", 15)
     priority = request.form.get("priority", "medium")
-    due_date = request.form.get("due_date", "2026-12-27")
+    due_date = request.form.get("due_date") or (date.today() + timedelta(days=7)).isoformat()
     if priority not in ("low", "medium", "high"):
         priority = "medium"
     if subject is None or question is None:
@@ -991,7 +997,7 @@ def respond_rfi(rfi_id):
         user = current_user()
         connection.execute(
             """
-            UPDATE rfis SET status = 'received', response = ?, responded_at = '2026-12-20'
+            UPDATE rfis SET status = 'received', response = ?, responded_at = date('now')
             WHERE id = ?
             """,
             (response, rfi_id),
@@ -1146,7 +1152,7 @@ def screening_decide(hit_id):
         connection.execute(
             """
             UPDATE screening_hits
-            SET status = ?, rationale = ?, decided_by = ?, decided_at = '2026-12-20'
+            SET status = ?, rationale = ?, decided_by = ?, decided_at = date('now')
             WHERE id = ?
             """,
             (decision, rationale, user["username"], hit_id),
@@ -2138,7 +2144,7 @@ def api_docs():
             payload = {
                 "external_id": request.form.get("external_id") or "sim-demo-001",
                 "customer_id": customer_id,
-                "txn_date": request.form.get("txn_date") or "2026-12-21",
+                "txn_date": request.form.get("txn_date") or date.today().isoformat(),
                 "direction": request.form.get("direction") or "credit",
                 "amount_eur": amount,
                 "counterparty_name": request.form.get("counterparty_name") or "Cash deposit",

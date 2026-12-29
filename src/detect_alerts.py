@@ -594,7 +594,7 @@ def run_detection(connection):
                 continue
         age_pattern = [0, 0, 1, 1, 2, 2, 3, 4, 5, 6, 8, 10]
         created_at = (
-            date(2026, 12, 20) - timedelta(days=age_pattern[index % len(age_pattern)])
+            date.today() - timedelta(days=age_pattern[index % len(age_pattern)])
         ).isoformat() + " 09:00:00"
         cursor.execute(
             """

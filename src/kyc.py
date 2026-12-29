@@ -10,7 +10,7 @@ an RFI, and schedule the next periodic review.
 from datetime import date, timedelta
 
 
-DEMO_TODAY = date(2026, 12, 20)
+DEMO_TODAY = date.today()  # demo dates anchor to today
 
 BUSINESS_OCCUPATIONS = {
     "Import business owner",
@@ -153,7 +153,7 @@ def _seed_rfis(connection):
     seeds = [
         (2, 1, "Source of funds for cash deposits",
          "Please explain the source of the four cash deposits totalling EUR 38,400 in November 2026 and provide supporting evidence.",
-         "waiting", "high", "2026-12-27"),
+         "waiting", "high", (DEMO_TODAY + timedelta(days=7)).isoformat()),
         (5, None, "Supplier payment purpose",
          "Please provide invoices and the business purpose for payments to Asia Trading Company.",
          "open", "high", "2026-12-23"),
