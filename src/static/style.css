@@ -851,3 +851,11 @@ input:focus,select:focus,textarea:focus{border-color:#175cd3;box-shadow:0 0 0 3p
 .ops-grid strong{font-size:24px}
 .badge::first-letter{text-transform:uppercase}
 .priority-list .badge,.alert-row .badge{white-space:nowrap}
+
+/* QA sampling */
+.inline-form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.qa-review-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.qa-review-form label{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.qa-review-form .wide{grid-column:1/-1}
+.qa-review-form button{justify-self:start}
+@media(max-width:900px){.qa-review-form{grid-template-columns:1fr 1fr}}

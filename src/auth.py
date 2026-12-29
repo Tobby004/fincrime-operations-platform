@@ -149,6 +149,17 @@ ROLES = {
 }
 
 
+# QA sampling permissions (added with the QA sampling stage).
+for _role in ROLES.values():
+    _role["permissions"].add("qa_feedback:view")
+for _role_name in ("senior_qa", "operations_manager", "auditor"):
+    if _role_name in ROLES:
+        ROLES[_role_name]["permissions"].add("qa_sample:view")
+for _role_name in ("senior_qa", "operations_manager"):
+    if _role_name in ROLES:
+        ROLES[_role_name]["permissions"].add("qa_sample:write")
+
+
 DEMO_USERS = [
     # username, display_name, role, demo password (fictional, local lab only)
     ("alex.morgan", "Alex Morgan", "l1_analyst", "Demo-L1-2026!"),  # ggignore - public fictional teaching credential

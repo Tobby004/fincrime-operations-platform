@@ -51,6 +51,14 @@ from sar import REPORT_FIELDS, ensure_sar_tables, generate_draft, render_case_pa
 from rule_studio import RULES as STUDIO_RULES, ensure_rule_tables, run_backtest, save_version
 from analytics import build_analytics
 from ingestion import ensure_ingestion_tables, ingest_transaction
+from qa_sampling import (
+    VERDICTS as QA_VERDICTS,
+    decided_alerts,
+    draw_sample,
+    ensure_qa_sampling_tables,
+    qa_stats,
+    sample_rows,
+)
 from auth import (
     DEMO_USERS,
     add_system_audit,
@@ -168,6 +176,7 @@ def _ensure_schema_once(connection):
         ensure_sar_tables(connection)
         ensure_rule_tables(connection)
         ensure_ingestion_tables(connection)
+        ensure_qa_sampling_tables(connection)
         _initialized_db_paths.add(key)
 
 
@@ -1794,6 +1803,123 @@ def qa_decide(alert_id):
     flash(message)
     return redirect(url_for("qa_queue"))
 
+
+
+
+@app.route("/qa-sampling")
+@require_permission("qa_feedback:view")
+def qa_sampling():
+    connection = get_db()
+    try:
+        user = current_user()
+        pending = sample_rows(connection, "pending")
+        my_feedback = [
+            row for row in sample_rows(connection, "reviewed")
+            if row["analyst"] == user["username"]
+        ]
+        stats = qa_stats(connection)
+        eligible = len(decided_alerts(connection))
+    finally:
+        connection.close()
+    return render_template(
+        "qa_sampling.html", pending=pending, my_feedback=my_feedback,
+        stats=stats, eligible=eligible,
+    )
+
+
+@app.route("/qa-sampling/draw", methods=["POST"])
+@require_permission("qa_sample:write")
+def qa_sampling_draw():
+    try:
+        rate = int(request.form.get("rate", "25"))
+    except ValueError:
+        rate = 25
+    rate = max(1, min(100, rate))
+    connection = get_db()
+    try:
+        user = current_user()
+        sampled, eligible = draw_sample(connection, user["username"], rate)
+        connection.execute(
+            "INSERT INTO system_audit_log (username, action, details) VALUES (?, ?, ?)",
+            (user["username"], "QA_SAMPLE_DRAWN",
+             "{}% sample: {} of {} decided cases".format(rate, sampled, eligible)),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    if sampled:
+        flash("QA sample drawn: {} case(s) from {} eligible decisions.".format(sampled, eligible), "success")
+    else:
+        flash("No new cases to sample — everything eligible is already pending or yours.", "error")
+    return redirect(url_for("qa_sampling"))
+
+
+@app.route("/qa-sampling/<int:sample_id>/review", methods=["POST"])
+@require_permission("qa_sample:write")
+def qa_sampling_review(sample_id):
+    verdict = request.form.get("verdict", "")
+    feedback = clean_required(request.form.get("feedback"), "Feedback", 10)
+    try:
+        scores = [int(request.form.get(k, "")) for k in
+                  ("decision_score", "evidence_score", "rationale_score")]
+    except ValueError:
+        scores = []
+    if verdict not in QA_VERDICTS or feedback is None or len(scores) != 3 \
+            or any(not 1 <= score <= 5 for score in scores):
+        flash("Give a verdict, three scores from 1 to 5, and feedback of at least 10 characters.", "error")
+        return redirect(url_for("qa_sampling"))
+    connection = get_db()
+    try:
+        sample = connection.execute(
+            "SELECT * FROM qa_samples WHERE id = ?", (sample_id,)
+        ).fetchone()
+        user = current_user()
+        if sample is None or sample["status"] != "pending":
+            flash("That sample is not waiting for review.", "error")
+            return redirect(url_for("qa_sampling"))
+        if sample["analyst"] == user["username"]:
+            flash("You cannot QA your own decision.", "error")
+            return redirect(url_for("qa_sampling"))
+        connection.execute(
+            """
+            UPDATE qa_samples SET status = 'reviewed', verdict = ?,
+                decision_score = ?, evidence_score = ?, rationale_score = ?,
+                feedback = ?, reviewed_by = ?, reviewed_at = date('now')
+            WHERE id = ?
+            """,
+            (verdict, scores[0], scores[1], scores[2], feedback,
+             user["username"], sample_id),
+        )
+        add_audit(connection, sample["alert_id"], user["username"],
+                  "QA_SAMPLE_REVIEWED",
+                  "{} for {}: {}".format(verdict, sample["analyst"], feedback))
+        connection.commit()
+    finally:
+        connection.close()
+    flash("QA review submitted. Feedback is now in {}'s inbox.".format(sample["analyst"]), "success")
+    return redirect(url_for("qa_sampling"))
+
+
+@app.route("/qa-sampling/<int:sample_id>/acknowledge", methods=["POST"])
+@require_permission("qa_feedback:view")
+def qa_sampling_acknowledge(sample_id):
+    connection = get_db()
+    try:
+        user = current_user()
+        cursor = connection.execute(
+            """
+            UPDATE qa_samples SET acknowledged_at = date('now')
+            WHERE id = ? AND analyst = ? AND status = 'reviewed'
+              AND acknowledged_at IS NULL
+            """,
+            (sample_id, user["username"]),
+        )
+        connection.commit()
+        if cursor.rowcount:
+            flash("Feedback acknowledged.", "success")
+    finally:
+        connection.close()
+    return redirect(url_for("qa_sampling"))
 
 
 @app.route("/sar")

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}QA sampling · FinCrime Operations Platform{% endblock %}
+{% block heading %}QA sampling &amp; feedback{% endblock %}
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+
+<section class="kpi-grid customer-kpis">
+  <article class="kpi-card accent-amber"><span class="kpi-icon">?</span><span><strong>{{ stats.pending }}</strong><small>Samples awaiting review</small></span></article>
+  <article class="kpi-card accent-green"><span class="kpi-icon">✓</span><span><strong>{{ stats.summary.passed }}/{{ stats.summary.reviewed }}</strong><small>QA pass rate</small></span></article>
+  <article class="kpi-card accent-blue"><span class="kpi-icon">★</span><span><strong>{{ stats.summary.avg_decision or '—' }} / 5</strong><small>Average decision score</small></span></article>
+  <article class="kpi-card accent-violet"><span class="kpi-icon">≡</span><span><strong>{{ eligible }}</strong><small>Decided cases eligible</small></span></article>
+</section>
+
+{% if can('qa_sample:write') %}
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Quality assurance programme</p>
+    <h2>Draw a QA sample</h2>
+    <p class="muted">Randomly sample completed analyst decisions for independent review. Your own decisions are never sampled by you, and every analyst is represented when the sample is large enough.</p>
+  </div></div>
+  <form method="post" action="/qa-sampling/draw" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Sample rate
+      <select name="rate">
+        <option value="10">10%</option>
+        <option value="25" selected>25%</option>
+        <option value="50">50%</option>
+        <option value="100">100%</option>
+      </select>
+    </label>
+    <button class="button primary" type="submit">Draw sample</button>
+  </form>
+</section>
+{% endif %}
+
+{% if can('qa_sample:view') %}
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Pending reviews</p>
+    <h2>Score the decision, evidence and rationale</h2>
+  </div></div>
+  {% if pending %}
+  <div class="rfi-list">
+    {% for row in pending %}
+    <article class="rfi-card">
+      <div class="rfi-main">
+        <p class="eyebrow">Sample #{{ row.id }} · Alert #{{ row.alert_id }} · {{ row.rule_name }} · decided by {{ row.analyst }}</p>
+        <h3><a href="/alerts/{{ row.alert_id }}">{{ row.full_name }}</a></h3>
+        <div class="evidence-box">
+          <strong>Outcome: {{ row.alert_status }}</strong>
+          <p>{{ row.decision_rationale }}</p>
+        </div>
+        {% if can('qa_sample:write') and row.analyst != current_user.username %}
+        <form method="post" action="/qa-sampling/{{ row.id }}/review" class="qa-review-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>Verdict
+            <select name="verdict" required>
+              <option value="pass">Pass</option>
+              <option value="needs_coaching">Needs coaching</option>
+              <option value="fail">Fail</option>
+            </select>
+          </label>
+          <label>Decision (1–5)<input type="number" name="decision_score" min="1" max="5" value="4" required></label>
+          <label>Evidence (1–5)<input type="number" name="evidence_score" min="1" max="5" value="4" required></label>
+          <label>Rationale (1–5)<input type="number" name="rationale_score" min="1" max="5" value="4" required></label>
+          <label class="wide">Feedback for {{ row.analyst }}
+            <textarea name="feedback" rows="2" required placeholder="What was done well, and what to improve next time?"></textarea>
+          </label>
+          <button class="button primary" type="submit">Submit QA review</button>
+        </form>
+        {% elif row.analyst == current_user.username %}
+        <p class="muted">Your own decision — another reviewer must score it.</p>
+        {% endif %}
+      </div>
+      <div class="rfi-side">
+        <span class="badge {{ row.severity }}">{{ row.severity }}</span>
+        <span class="badge status">Pending</span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No samples waiting. Draw a sample above to start a QA round.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Quality by analyst</p>
+    <h2>Pass rate and average score</h2>
+  </div></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Analyst</th><th>Reviewed</th><th>Passed</th><th>Pass rate</th><th>Average score</th></tr></thead>
+    <tbody>
+    {% for row in stats.by_analyst %}
+      <tr><td>{{ row.analyst }}</td><td>{{ row.reviewed }}</td><td>{{ row.passed }}</td>
+      <td>{{ (100 * row.passed / row.reviewed)|round|int }}%</td><td>{{ row.avg_score }} / 5</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No QA reviews recorded yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-heading"><div>
+    <p class="eyebrow">Feedback loop</p>
+    <h2>My QA feedback</h2>
+    <p class="muted">Reviews of your own decisions. Acknowledge each one so your reviewer knows the coaching landed.</p>
+  </div></div>
+  {% if my_feedback %}
+  <div class="rfi-list">
+    {% for row in my_feedback %}
+    <article class="rfi-card">
+      <div class="rfi-main">
+        <p class="eyebrow">Alert #{{ row.alert_id }} · {{ row.rule_name }} · reviewed by {{ row.reviewed_by }}</p>
+        <h3><a href="/alerts/{{ row.alert_id }}">{{ row.full_name }}</a></h3>
+        <p>{{ row.feedback }}</p>
+        <p class="muted">Decision {{ row.decision_score }}/5 · Evidence {{ row.evidence_score }}/5 · Rationale {{ row.rationale_score }}/5</p>
+        {% if not row.acknowledged_at %}
+        <form method="post" action="/qa-sampling/{{ row.id }}/acknowledge">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button" type="submit">Acknowledge feedback</button>
+        </form>
+        {% else %}
+        <p class="muted">Acknowledged {{ row.acknowledged_at }}</p>
+        {% endif %}
+      </div>
+      <div class="rfi-side">
+        <span class="badge {% if row.verdict == 'pass' %}low{% elif row.verdict == 'fail' %}high{% else %}medium{% endif %}">{{ row.verdict.replace('_', ' ') }}</span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No QA feedback for you yet. When one of your decisions is sampled and reviewed, it appears here.</p>
+  {% endif %}
+</section>
+{% endblock %}
