@@ -57,7 +57,7 @@
           Network graph
         </a>
         {% if can('case:qa') %}
-        <a class="nav-link {% if request.path.startswith('/qa') %}active{% endif %}" href="/qa">
+        <a class="nav-link {% if request.path == '/qa' or request.path.startswith('/qa/') %}active{% endif %}" href="/qa">
           <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
           Senior QA
         </a>
@@ -111,10 +111,6 @@
         </span>
         <span class="profile-arrow" aria-hidden="true">›</span>
       </a>
-      <form class="logout-form" method="post" action="/logout">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="logout-button" type="submit">Log out</button>
-      </form>
     </aside>
 
     <div class="content">
