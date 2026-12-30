@@ -9,6 +9,11 @@ An end-to-end financial-crime operations platform built to learn how AML
 teams actually work: onboard and verify → risk-rate → screen → monitor
 transactions → investigate → escalate → report → tune the rules.
 
+**Live demo:** https://fincrime-operations-platform.vercel.app/
+(sign in with any fictional demo account below; demo data resets when a new
+server instance starts, and demo dates anchor to today so SLA/ageing always
+look current).
+
 ## What it does
 
 - **Login and role-based access** — L1 Analyst, L2 Investigator, Senior/QA,
@@ -41,9 +46,26 @@ transactions → investigate → escalate → report → tune the rules.
   control queues, rule performance, manager insights.
 - **API ingestion** — authenticated, validated, idempotent transaction
   ingestion (`POST /api/transactions`) with a UI simulator.
+- **Transaction Explorer** — search/filter all 1,273 transactions by
+  customer, amount, country, channel, counterparty and date, with summary
+  totals that always match the filters.
+- **Notifications + smart assignment** — analyst inbox with unread badges;
+  managers auto-assign unassigned alerts by severity routing (high severity
+  never lands on L1) and lightest current workload.
+- **QA sampling + analyst feedback** — managers draw a stratified sample of
+  decided cases, score decision/evidence/rationale quality, and analysts
+  receive and acknowledge feedback. Four-eyes: nobody reviews their own work.
+- **Case timeline** — every customer page ends with one chronological feed
+  merging account opening, large transactions, alerts, audit actions, notes,
+  KYC, RFIs, screening, QA reviews and SAR-style reports, filterable by type.
+- **Watchlist manager** — add, deactivate/reactivate or CSV-import fictional
+  watchlist entries; adding an entry re-screens all customers and
+  counterparties immediately while keeping existing decisions.
 
-Fictional dataset: 60 customers, 1,273 transactions, 112 alerts, including a
-clean control customer who must never alert.
+Fictional dataset: 60 customers, 1,273 transactions, 112 alerts (a fresh demo
+starts with 94 awaiting decision, 15 closed and 3 escalated so QA sampling
+has completed work to review), including a clean control customer who must
+never alert.
 
 ## Run locally
 
@@ -67,6 +89,8 @@ These are public teaching credentials for the local lab only.
 ## Run with Docker
 
 ```bash
+export SECRET_KEY="$(openssl rand -hex 32)"
+export FINCRIME_API_KEY="$(openssl rand -hex 32)"
 docker compose up --build
 ```
 
@@ -78,7 +102,7 @@ Then open http://127.0.0.1:5001.
 python -m unittest discover -s tests -v
 ```
 
-CI runs the same suite on every push (`.github/workflows/ci.yml`).
+81 tests. CI runs the same suite on every push (`.github/workflows/ci.yml`).
 
 ## API
 
@@ -99,7 +123,9 @@ Set `FINCRIME_API_KEY` and `SECRET_KEY` in the environment outside the lab.
 ## Architecture
 
 Python 3.9+ / Flask / SQLite, server-rendered templates, no black-box ML:
-every score and alert explains its factors. See `docs/ARCHITECTURE.md`.
+every score and alert explains its factors. Deployed on Vercel as a
+resettable demo (SQLite in `/tmp`, rebuilt atomically on cold start).
+See `docs/ARCHITECTURE.md` and `docs/DEMO_SCRIPT.md`.
 
 ## Honest scope
 
