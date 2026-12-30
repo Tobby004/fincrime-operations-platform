@@ -166,6 +166,11 @@ def ensure_screening_tables(connection):
         )
         """
     )
+    columns = [r[1] for r in connection.execute("PRAGMA table_info(watchlist_entries)")]
+    if "active" not in columns:
+        connection.execute("ALTER TABLE watchlist_entries ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+    if "updated_by" not in columns:
+        connection.execute("ALTER TABLE watchlist_entries ADD COLUMN updated_by TEXT")
     for name, aliases, entry_type, country, birth_year, notes in FICTIONAL_WATCHLIST:
         connection.execute(
             """
@@ -236,7 +241,7 @@ def _subjects(connection):
 def screen_name(connection, subject_name, country=None, birth_year=None):
     """Ad-hoc screening of one typed name against the fictional watchlist."""
     results = []
-    for entry in connection.execute("SELECT * FROM watchlist_entries ORDER BY id"):
+    for entry in connection.execute("SELECT * FROM watchlist_entries WHERE active = 1 ORDER BY id"):
         score, matched = best_name_score(subject_name, entry)
         if score < 60:
             continue
@@ -257,7 +262,7 @@ def screen_name(connection, subject_name, country=None, birth_year=None):
 
 def run_screening(connection):
     """Screen customers + counterparties; idempotent, keeps analyst decisions."""
-    entries = connection.execute("SELECT * FROM watchlist_entries ORDER BY id").fetchall()
+    entries = connection.execute("SELECT * FROM watchlist_entries WHERE active = 1 ORDER BY id").fetchall()
     created = 0
     for subject in _subjects(connection):
         for entry in entries:

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Watchlist manager{% endblock %}
+{% block heading %}Watchlist manager{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Screening · Fictional entries only</p>
+      <h2>Manage the lab watchlist</h2>
+      <p class="muted">Add, deactivate or import fictional sanctions / PEP / adverse-media entries. Adding or reactivating an entry re-screens every customer and counterparty immediately; existing hits and analyst decisions are never deleted.</p>
+    </div>
+  </div>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<p class="flash {{ category }}">{{ message }}</p>{% endfor %}
+  {% endwith %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Type</th><th>Country</th><th>Born</th><th>Aliases</th><th>Hits</th><th>Status</th>{% if can('watchlist:manage') %}<th>Action</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td><strong>{{ e.full_name }}</strong><br><span class="muted">{{ e.notes }}</span></td>
+          <td><span class="badge">{{ e.entry_type|replace('_',' ') }}</span></td>
+          <td>{{ e.country }}</td>
+          <td>{{ e.birth_year or '—' }}</td>
+          <td>{{ e.aliases or '—' }}</td>
+          <td>{{ e.hit_count }} ({{ e.potential_count }} potential)</td>
+          <td>{% if e.active %}<span class="badge success">Active</span>{% else %}<span class="badge danger">Inactive</span>{% endif %}</td>
+          {% if can('watchlist:manage') %}
+          <td>
+            <form method="post" action="/watchlist/{{ e.id }}/toggle">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button" type="submit">{{ 'Deactivate' if e.active else 'Reactivate' }}</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if can('watchlist:manage') %}
+<section class="panel">
+  <div class="panel-heading compact"><div><p class="eyebrow">Add entry</p><h2>New fictional entry</h2></div></div>
+  <form method="post" action="/watchlist/add" class="filter-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Full name<input name="full_name" required placeholder="e.g. Tomas Novak"></label>
+    <label>Type
+      <select name="entry_type">
+        <option value="sanctions">Sanctions</option>
+        <option value="pep">PEP</option>
+        <option value="adverse_media">Adverse media</option>
+      </select>
+    </label>
+    <label>Country (2 letters)<input name="country" maxlength="2" required placeholder="LT"></label>
+    <label>Birth year (optional)<input name="birth_year" placeholder="1980"></label>
+    <label>Aliases (; separated)<input name="aliases" placeholder="T. Novak;Thomas Novak"></label>
+    <label>Notes<input name="notes" placeholder="Why this fictional entry exists"></label>
+    <div class="filter-actions"><button class="button primary" type="submit">Add + re-screen</button></div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-heading compact"><div><p class="eyebrow">CSV import</p><h2>Paste entries</h2>
+  <p class="muted">One row per entry: <code>full_name,entry_type,country,aliases,birth_year,notes</code> — entry_type is sanctions, pep or adverse_media. Duplicates and invalid rows are skipped and counted.</p></div></div>
+  <form method="post" action="/watchlist/import">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <textarea name="csv_text" rows="5" style="width:100%" placeholder="Tomas Novak,pep,LT,T. Novak,1978,Fictional test entry"></textarea>
+    <div class="filter-actions"><button class="button primary" type="submit">Import + re-screen</button></div>
+  </form>
+</section>
+{% else %}
+<section class="panel"><p class="muted">Your role can view the watchlist. Adding, deactivating and importing entries is Senior/QA and Operations Manager work — sign in as Sam Okafor or Maria Garcia to try it.</p></section>
+{% endif %}
+{% endblock %}

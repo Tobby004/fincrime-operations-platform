@@ -891,3 +891,5 @@ input:focus,select:focus,textarea:focus{border-color:#175cd3;box-shadow:0 0 0 3p
 .case-timeline-body{min-width:0;overflow-wrap:break-word}
 .case-timeline-filter{background:#fff;color:var(--ink)}
 .case-timeline-filter.active{background:var(--blue);color:#fff}
+
+.case-timeline-filter.active{background:var(--blue) !important;color:#fff !important;border-color:var(--blue) !important}

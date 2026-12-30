@@ -1158,6 +1158,146 @@ def screening_run():
     return redirect(url_for("screening_queue"))
 
 
+@app.route("/watchlist")
+@require_permission("screening:view")
+def watchlist_manager():
+    connection = get_db()
+    try:
+        entries = connection.execute(
+            """
+            SELECT w.*, COUNT(h.id) AS hit_count,
+                   COALESCE(SUM(h.status = 'potential'), 0) AS potential_count
+            FROM watchlist_entries w
+            LEFT JOIN screening_hits h ON h.watchlist_id = w.id
+            GROUP BY w.id ORDER BY w.active DESC, w.entry_type, w.full_name
+            """
+        ).fetchall()
+    finally:
+        connection.close()
+    return render_template("watchlist.html", entries=entries)
+
+
+def _watchlist_form():
+    name = request.form.get("full_name", "").strip()
+    aliases = request.form.get("aliases", "").strip()
+    entry_type = request.form.get("entry_type", "")
+    country = request.form.get("country", "").strip().upper()
+    birth_year_raw = request.form.get("birth_year", "").strip()
+    notes = request.form.get("notes", "").strip()
+    if len(name) < 3:
+        return None, "Enter a full name (at least 3 characters)."
+    if entry_type not in ("sanctions", "pep", "adverse_media"):
+        return None, "Choose a valid entry type."
+    if len(country) != 2 or not country.isalpha():
+        return None, "Country must be a 2-letter code, e.g. LT."
+    birth_year = None
+    if birth_year_raw:
+        try:
+            birth_year = int(birth_year_raw)
+        except ValueError:
+            return None, "Birth year must be a number, e.g. 1980."
+        if not 1900 <= birth_year <= 2026:
+            return None, "Birth year looks wrong."
+    return (name, aliases, entry_type, country, birth_year, notes), None
+
+
+@app.route("/watchlist/add", methods=["POST"])
+@require_permission("watchlist:manage")
+def watchlist_add():
+    values, error = _watchlist_form()
+    if error:
+        flash(error, "error")
+        return redirect(url_for("watchlist_manager"))
+    connection = get_db()
+    try:
+        cursor = connection.execute(
+            """
+            INSERT OR IGNORE INTO watchlist_entries
+                (full_name, aliases, entry_type, country, birth_year, notes, source, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, 'Added in lab (fictional)', ?)
+            """,
+            values + (current_user()["username"],),
+        )
+        if cursor.rowcount == 0:
+            flash("That name and type already exist on the watchlist.", "error")
+        else:
+            created = run_screening(connection)
+            add_system_audit(connection, current_user()["username"], "WATCHLIST_ADDED",
+                             "Added fictional watchlist entry {}; re-screening created {} new hit(s).".format(values[0], created))
+            connection.commit()
+            flash("Entry added and customers re-screened: {} new potential hit(s).".format(created))
+    finally:
+        connection.close()
+    return redirect(url_for("watchlist_manager"))
+
+
+@app.route("/watchlist/<int:entry_id>/toggle", methods=["POST"])
+@require_permission("watchlist:manage")
+def watchlist_toggle(entry_id):
+    connection = get_db()
+    try:
+        row = connection.execute("SELECT * FROM watchlist_entries WHERE id = ?", (entry_id,)).fetchone()
+        if row is None:
+            abort(404)
+        new_active = 0 if row["active"] else 1
+        connection.execute(
+            "UPDATE watchlist_entries SET active = ?, updated_by = ? WHERE id = ?",
+            (new_active, current_user()["username"], entry_id),
+        )
+        created = run_screening(connection) if new_active else 0
+        add_system_audit(connection, current_user()["username"], "WATCHLIST_TOGGLED",
+                         "{} fictional watchlist entry {}.".format("Reactivated" if new_active else "Deactivated", row["full_name"]))
+        connection.commit()
+        flash("{} {}. Existing hits and decisions are kept.".format(
+            row["full_name"], "reactivated" if new_active else "deactivated"))
+    finally:
+        connection.close()
+    return redirect(url_for("watchlist_manager"))
+
+
+@app.route("/watchlist/import", methods=["POST"])
+@require_permission("watchlist:manage")
+def watchlist_import():
+    text = request.form.get("csv_text", "").strip()
+    if not text:
+        flash("Paste CSV rows first.", "error")
+        return redirect(url_for("watchlist_manager"))
+    added = skipped = 0
+    connection = get_db()
+    try:
+        for row in csv.reader(text.splitlines()):
+            if len(row) < 3 or row[0].strip().lower() == "full_name":
+                skipped += 1
+                continue
+            name, entry_type, country = row[0].strip(), row[1].strip(), row[2].strip().upper()
+            aliases = row[3].strip() if len(row) > 3 else ""
+            birth_year = None
+            if len(row) > 4 and row[4].strip().isdigit():
+                birth_year = int(row[4].strip())
+            notes = row[5].strip() if len(row) > 5 else ""
+            if len(name) < 3 or entry_type not in ("sanctions", "pep", "adverse_media") or len(country) != 2:
+                skipped += 1
+                continue
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO watchlist_entries
+                    (full_name, aliases, entry_type, country, birth_year, notes, source, updated_by)
+                VALUES (?, ?, ?, ?, ?, ?, 'CSV import in lab (fictional)', ?)
+                """,
+                (name, aliases, entry_type, country, birth_year, notes, current_user()["username"]),
+            )
+            added += cursor.rowcount
+            skipped += 0 if cursor.rowcount else 1
+        created = run_screening(connection)
+        add_system_audit(connection, current_user()["username"], "WATCHLIST_IMPORTED",
+                         "CSV import added {} fictional entries ({} skipped); re-screening created {} new hit(s).".format(added, skipped, created))
+        connection.commit()
+    finally:
+        connection.close()
+    flash("Import complete: {} added, {} skipped, {} new potential hit(s).".format(added, skipped, created))
+    return redirect(url_for("watchlist_manager"))
+
+
 @app.route("/screening/hits/<int:hit_id>")
 @require_permission("screening:view")
 def screening_hit_detail(hit_id):

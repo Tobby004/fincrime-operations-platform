@@ -152,7 +152,7 @@ def _seed_customer(connection, customer):
 def _seed_rfis(connection):
     seeds = [
         (2, 1, "Source of funds for cash deposits",
-         "Please explain the source of the four cash deposits totalling EUR 38,400 in November 2026 and provide supporting evidence.",
+         "Please explain the source of the four cash deposits totalling EUR 38,400 and provide supporting evidence.",
          "waiting", "high", (DEMO_TODAY + timedelta(days=7)).isoformat()),
         (5, None, "Supplier payment purpose",
          "Please provide invoices and the business purpose for payments to Asia Trading Company.",
