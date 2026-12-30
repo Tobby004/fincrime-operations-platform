@@ -62,6 +62,19 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"Case timeline", page.data)
 
+    def test_timeline_renders_in_body_after_account_activity(self):
+        # Regression: the timeline section was once placed inside the
+        # {% block title %} block, so it landed in <title> and never
+        # showed on the page even though the text was in the HTML.
+        page = self.client.get("/customers/2")
+        self.assertEqual(page.status_code, 200)
+        html = page.data.decode("utf-8")
+        title_end = html.index("</title>")
+        self.assertNotIn("Case timeline", html[:title_end])
+        self.assertGreater(html.index('id="timeline"'), title_end)
+        self.assertGreater(html.index('id="timeline"'),
+                           html.index("Account activity"))
+
 
 if __name__ == "__main__":
     unittest.main()
